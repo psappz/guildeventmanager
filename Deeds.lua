@@ -177,8 +177,96 @@ end
 C.On("FIRST60", function(data, from)
   if not from or from == G.MyKey() or type(data) ~= "table" or type(data.c) ~= "string" then return end
   local name = ns.L["DEED_FIRST_" .. data.c]
-  if name then ns.Contest.Alert(ns.L.DEED_FIRST_ALERT:format(G.Display(from), name)) end
+  local who = from
+  -- seen in the roster by someone else (w = the member who reached 60)
+  if type(data.w) == "string" then
+    local r = G.roster[data.w]
+    if not r or (tonumber(r.level) or 0) < MAXLVL or r.class ~= data.c or data.w == G.MyKey() then return end
+    who = data.w
+  end
+  if name then ns.Contest.Alert(ns.L.DEED_FIRST_ALERT:format(G.Display(who), name)) end
 end)
+
+-- Members without GEM (27.11.): every client remembers the levels it saw in
+-- the guild roster. Who was seen below 60 and is now 60 levelled up while in
+-- the guild; one member with GEM reports it (a short random wait, so the
+-- member's own report or another one usually comes first).
+local function hasDing(key)
+  for _, e in pairs(ns.Store() and ns.Store().ledger or {}) do
+    if e.why == "ding60" and e.who == key then return true end
+  end
+  return false
+end
+
+local function classHasDing(cls)
+  for _, e in pairs(ns.Store() and ns.Store().ledger or {}) do
+    if e.why == "ding60" and e.flag == cls then return true end
+  end
+  return false
+end
+
+function D.Observed(key, cls)
+  if hasDing(key) then return end
+  ns.Schedule("gemDing" .. key, 3 + math.random() * 25, function()
+    local r = G.roster[key]
+    if hasDing(key) or not r or (tonumber(r.level) or 0) < MAXLVL or r.class ~= cls then return end
+    local first = not classHasDing(cls)
+    if not ns.Points.AddObserved(key, "ding60", { flag = cls }) then return end
+    if first then
+      C.Send("FIRST60", { c = cls, w = key })
+      local name = ns.L["DEED_FIRST_" .. cls]
+      if name then ns.Contest.Alert(ns.L.DEED_FIRST_ALERT:format(G.Display(key), name)) end
+    else
+      D.ChatPlace(key, cls)
+    end
+  end)
+end
+
+-- Second and third of a class without GEM (27.11.): the reporting member
+-- says it in the guild chat, so the players without the addon learn it too.
+function D.Place(key, cls)
+  local best = {}
+  for _, e in pairs(ns.Store() and ns.Store().ledger or {}) do
+    if e.why == "ding60" and e.flag == cls and e.who then
+      local b = best[e.who]
+      if not b or (e.ts or 0) < (b.ts or 0) or ((e.ts or 0) == (b.ts or 0) and tostring(e.id) < tostring(b.id)) then best[e.who] = e end
+    end
+  end
+  local l = {}
+  for _, e in pairs(best) do l[#l + 1] = e end
+  table.sort(l, function(a, b)
+    if (a.ts or 0) ~= (b.ts or 0) then return (a.ts or 0) < (b.ts or 0) end
+    return tostring(a.id) < tostring(b.id)
+  end)
+  for i, e in ipairs(l) do if e.who == key then return i end end
+end
+
+local PLACE = { [2] = { "DEED_SECOND_", "+1" }, [3] = { "DEED_THIRD_", "-1" } }
+function D.ChatPlace(key, cls)
+  local p = PLACE[D.Place(key, cls) or 0]
+  local name = p and ns.L[p[1] .. cls]
+  if not name or not SendChatMessage then return end
+  pcall(SendChatMessage, ns.L.DEED_CHAT_PLACE:format(G.Display(key), name, p[2]), "GUILD")
+end
+
+function D.ScanLevels()
+  if ns.demo or not C.CanSend() then return end
+  local s = ns.Store()
+  if not s then return end
+  s.lvlSeen = s.lvlSeen or {}
+  local me = G.MyKey()
+  for key, r in pairs(G.roster) do
+    local lvl = tonumber(r.level)
+    if lvl then
+      local before = s.lvlSeen[key]
+      if lvl >= MAXLVL and before and before < MAXLVL and key ~= me and type(r.class) == "string" then
+        D.Observed(key, r.class)
+      end
+      s.lvlSeen[key] = lvl
+    end
+  end
+end
+ns.On("ROSTER_READ", function() ns.SafeCall("deedLevels", D.ScanLevels) end)
 
 local f = CreateFrame("Frame")
 for _, ev in ipairs({ "PLAYER_LOGIN", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "PLAYER_DEAD" }) do pcall(f.RegisterEvent, f, ev) end
@@ -253,10 +341,14 @@ local list = {
 -- rank 1 = first, rank 2 = second of the class (by time, tie: lower id)
 local function placeOf(cls, rank)
   return function(entries)
-    local l = {}
+    local l, best = {}, {}
     for _, e in ipairs(entries) do
-      if e.why == "ding60" and e.flag == cls and e.who then l[#l + 1] = e end
+      if e.why == "ding60" and e.flag == cls and e.who then
+        local b = best[e.who]
+        if not b or (e.ts or 0) < (b.ts or 0) or ((e.ts or 0) == (b.ts or 0) and tostring(e.id) < tostring(b.id)) then best[e.who] = e end
+      end
     end
+    for _, e in pairs(best) do l[#l + 1] = e end
     table.sort(l, function(a, b)
       if (a.ts or 0) ~= (b.ts or 0) then return (a.ts or 0) < (b.ts or 0) end
       return tostring(a.id) < tostring(b.id)
@@ -272,6 +364,8 @@ for _, cls in ipairs(D.CLASSES) do
     compute = placeOf(cls, 1), icon = "Interface\\Icons\\" .. CLASS_ICON[cls] }
   list[#list + 1] = { id = "second60_" .. cls:lower(), nameKey = "DEED_SECOND_" .. cls, descKey = "DEED_SECOND_D", n = 1, pts = 1, scope = "forever",
     compute = placeOf(cls, 2), icon = "Interface\\Icons\\" .. CLASS_ICON[cls] }
+  list[#list + 1] = { id = "third60_" .. cls:lower(), nameKey = "DEED_THIRD_" .. cls, descKey = "DEED_THIRD_D", n = 1, pts = -1, scope = "forever",
+    compute = placeOf(cls, 3), icon = "Interface\\Icons\\" .. CLASS_ICON[cls] }
 end
 for _, a in ipairs(list) do table.insert(ns.Achievements.DEFAULTS, a) end
 ns.Modules.pots[#ns.Modules.pots + 1] = { id = "deed", nameKey = "POT_DEED" }
@@ -287,12 +381,12 @@ ns.Ledger.AddFormat("deeds", {
     elseif e.why == "alt60" then return ns.L.DEED_L_ALT
     elseif e.why == "dblagent" then return ns.L.DEED_L_DBL
     elseif e.why == "death" then return ns.L.DEED_L_DEATH
-    elseif e.why == "ding60" then return ns.L.DEED_L_DING:format(ns.L["CLASS_" .. tostring(e.flag)] or ns.L["DEED_FIRST_" .. tostring(e.flag)] or tostring(e.flag)) end
+    elseif e.why == "ding60" then return ns.L.DEED_L_DING:format(LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[e.flag] or tostring(e.flag)) end
     return e.why
   end,
 })
 
--- /gem probe: does the client give the death statistic? (Probe.lua loads later)
+-- /gem debug probe: does the client give the death statistic? (Probe.lua loads later)
 ns.Schedule("gemDeedProbe", 1, function()
   if not ns.Probe then return end
   ns.Probe.Add("deeds", function()

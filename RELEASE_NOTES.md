@@ -1,27 +1,19 @@
-# GuildEventManager 0.9.0
+# GuildEventManager 1.0.0
 
 ### New
-- **Person instead of character:** main and twinks count as one person – GP, rankings, achievements and the PvP season. Settings → My characters; visibility for the guild, the leadership only, or nobody.
-- **Guild organisation:** members list with functions, organisation chart, guild structure (ranks and functions, leadership), rank care (opens Blizzard's guild window), inactive and purge per person, bank characters, "view as rank" for the guild master.
-- **Guild achievements and trophies:** 36 guild achievements (core, PvP, raids) in bronze, silver, gold and legendary; trophy wall on the banner page; modules can add their own.
-- **Events:** recurring events, calendar in the side bar, event leader settings per event type, "How it works" cards, own reminders with a checklist, several event leaders (officers and the leadership may lead every event).
-- **Contests:** live standings, shared places, referee results, big announcements, teams (draw, balanced or by hand), shared goal, "report end".
-- **Modules of the guild:** catalogue with info cards, "not interested", notice when the guild runs a newer version. PvP and PvE parts of a module are unlocked by the guild master only.
-- **Holidays** (core): modules bring holidays with dates the guild can move; their event types can be created from two weeks before.
-- **Bounties:** WANTED posters, carousel on the overview, note up to 200 characters, own sounds.
-- **GP:** guild points instead of "honor"; officers can add GP with a cap per entry, requests to the guild master, review page.
-- **Deeds (GP like legacy points):** 2–5 characters at level 60 with both main professions at 300, double agent (60 on both factions, PvE realms), gold deposits into the guild bank (10 / 100 / 500 / 1000 / 2500 g, 1 g = 1 GP), "Softcore" on the first death (-1 GP, the guild sees it), first and second of every class to level 60 in the guild (50 / 1 GP).
-- **API 7** for module authors (see docs/MODULES.md, section 6).
-
-### New modules (separate downloads, published with 1.0)
-- **GuildEventManager Fishing:** guild scoring at the Stranglethorn tournament, own fishing contest, fishing PvP teams, Anglergeddon.
-- **GuildEventManager Holidays:** Winter Veil (gift giving, Secret Santa, snowball fight, snowball duels, Greench hunt), Lunar Festival (elder rally, meeting), Love is in the Air (guild ball).
-- **GuildEventManager Management:** member files, activity of the last four weeks, promotion suggestions, voluntary details.
-- **GuildEventManager Marketplace:** who can make what, gaps of the guild, guild stock from guild bank and bank characters.
+- **Guided setup for guild masters:** opens with `/gem` in a guild that is not activated yet – activation (with the reason for the code and a check for the message of the day), event rights, points templates, PvP and raids, ranks, modules, and a ready guild chat line, message of the day and **Discord post** with all download links. Settings → General → "Run setup again".
+- **Introduction for officers:** after a fresh installation, members with event rights get three short cards.
+- **Live window for contests:** opens for the event leader while a contest runs ("End counting now", then "End & award points"); at the end every participant gets the big announcement with sound and the standings of all participants.
+- **The leadership decides about mains and twinks:** links set by the leadership win over the players' own settings; players cannot change them.
+- **Level deeds without the addon:** members without GuildEventManager are seen in the roster when they reach level 60. Second (+1 GP) and third (-1 GP) of a class to 60; for members without the addon they are announced in guild chat.
+- **Modules of the guild:** a chat line and a dot on the minimap button when the guild uses modules you do not have; several new modules in one notice. Notices are shown in your own language.
+- **New look:** the guild banner as addon and minimap icon; clearer Alliance colours (toned background, darker text).
+- **Side bar:** the menu scrolls when there are many entries, the calendar stays at the bottom.
+- **API 8** for module authors: demo mode callbacks, `API.AddDebugCommand`, all callbacks documented, editor annotations (docs/annotations).
 
 ### Changed
-- Saved data no longer depends on the realm (`Name@EU`); old spellings are merged.
-- Settings are grouped in the side bar and open with the gear.
+- Commands cleaned up: `/gem`, `/gem events`, `ach`, `banner`, `ledger`, `minimap`, `errors` and the module commands. Test and diagnosis commands moved to `/gem debug`.
+- The activation code stays the same when it has to be pasted again; the leadership is told when it disappears from the guild information.
 
 ### Fixed
-- A score that arrives after a contest ended no longer changes the places.
+- The honour book showed a wrong class name for "first to 60".

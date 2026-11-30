@@ -1,5 +1,5 @@
 local ADDON, ns = ...
--- /gem probe model: can this client show an enemy player as a model for the
+-- /gem debug probe model: can this client show an enemy player as a model for the
 -- WANTED posters? Opens a window with three panes for the current target:
 --   A  live:    the model of the unit itself (only while it exists)
 --   B  rebuilt: a model of the same race and sex, dressed in the items read by
@@ -220,7 +220,7 @@ function MP.Run()
   return log
 end
 
--- /gem probe model
+-- /gem debug probe model
 local before = ns.SlashExt.probe
 ns.SlashExt.probe = function(rest)
   local a = (rest or ""):lower():match("^%s*(%S*)")
@@ -230,19 +230,19 @@ end
 
 ns.Export.Add("Model probe", function()
   local p = ns.db and ns.db.modelProbe
-  if not p then return { "not run yet (/gem probe model)" } end
+  if not p then return { "not run yet (/gem debug probe model)" } end
   local out = { "run at: " .. p.at }
   for _, l in ipairs(p.lines) do out[#out + 1] = l end
   return out
 end)
 
 ---------------------------------------------------------------------------
--- /gem probe sound: listen to sound candidates for the bounty posters.
---   /gem probe sound          list the candidates
---   /gem probe sound 3        play number 3
---   /gem probe sound all      play all, one every 4 seconds
---   /gem probe sound find     list SOUNDKIT names of this client that fit
---   /gem probe sound kit 6595 / file 567275   play any SoundKitID / FileDataID
+-- /gem debug probe sound: listen to sound candidates for the bounty posters.
+--   /gem debug probe sound          list the candidates
+--   /gem debug probe sound 3        play number 3
+--   /gem debug probe sound all      play all, one every 4 seconds
+--   /gem debug probe sound find     list SOUNDKIT names of this client that fit
+--   /gem debug probe sound kit 6595 / file 567275   play any SoundKitID / FileDataID
 -- Game files only play by FileDataID or SoundKitID in WoW Forever (paths fail).
 -- Results go to ns.db.soundProbe (export "Sound probe").
 ---------------------------------------------------------------------------
@@ -294,7 +294,7 @@ local function play(i)
 end
 
 local function list()
-  U.Print("Sound-Hörprobe: /gem probe sound <Nummer> · all · find · kit <ID> · file <ID>")
+  U.Print("Sound-Hörprobe: /gem debug probe sound <Nummer> · all · find · kit <ID> · file <ID>")
   local head
   for i, c in ipairs(CAND) do
     if c[1] ~= head then head = c[1]; print(head == "new" and "  Neues Kopfgeld:" or "  Kopfgeld eingelöst:") end
@@ -331,7 +331,7 @@ ns.SlashExt.probe = function(rest)
   elseif b == "find" then find()
   elseif b == "kit" or b == "file" then
     local id = tonumber((rest or ""):match("^%s*%S+%s+%S+%s+(%d+)"))
-    if not id then U.Print("Benutzung: /gem probe sound kit <SoundKitID> · /gem probe sound file <FileDataID>"); return end
+    if not id then U.Print("Benutzung: /gem debug probe sound kit <SoundKitID> · /gem debug probe sound file <FileDataID>"); return end
     CAND[900] = { "test", (b == "kit" and "SoundKit " or "Datei ") .. id, b, id }
     play(900)
   elseif b == "all" then
@@ -342,14 +342,14 @@ end
 
 ns.Export.Add("Sound probe", function()
   local p = ns.db and ns.db.soundProbe
-  if not p then return { "not run yet (/gem probe sound)" } end
+  if not p then return { "not run yet (/gem debug probe sound)" } end
   local out = { "run at: " .. p.at }
   for k, v in pairs(p.res) do out[#out + 1] = k .. ": " .. v end
   return out
 end)
 
 ---------------------------------------------------------------------------
--- /gem probe layer: which functions of this client know the layer?
+-- /gem debug probe layer: which functions of this client know the layer?
 -- (WoW Forever shows "Layer B" in its own UI.) Lists every global and every
 -- C_ namespace member whose name contains "layer", "shard" or "phase"; calls
 -- the ones that only read (Get…, Is…, Has…, Current…) and shows their result.
@@ -414,7 +414,7 @@ local function layerProbe(tag, words, extra)
   if ns.db then ns.db.layerProbe = { at = date("%Y-%m-%d %H:%M"), lines = lines } end
 end
 
--- /gem probe realm: what does the client say about region, ruleset and realm?
+-- /gem debug probe realm: what does the client say about region, ruleset and realm?
 -- (Forever has mega realms per region and ruleset.)
 local function realmExtra(add, tryCall)
   local function call(label, fn, ...)
@@ -458,7 +458,7 @@ end
 
 ns.Export.Add("Realm probe", function()
   local p = ns.db and ns.db.realmProbe
-  if not p then return { "not run yet (/gem probe realm)" } end
+  if not p then return { "not run yet (/gem debug probe realm)" } end
   local out = { "run at: " .. p.at }
   for _, l in ipairs(p.lines) do out[#out + 1] = l end
   return out
@@ -473,7 +473,7 @@ end
 
 ns.Export.Add("Layer probe", function()
   local p = ns.db and ns.db.layerProbe
-  if not p then return { "not run yet (/gem probe layer)" } end
+  if not p then return { "not run yet (/gem debug probe layer)" } end
   local out = { "run at: " .. p.at }
   for _, l in ipairs(p.lines) do out[#out + 1] = l end
   return out

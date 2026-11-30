@@ -34,8 +34,63 @@ function W.Box(parent, w, h, kind)
   return f
 end
 
+-- Light theme (Alliance parchment, 27.11.): colours made for dark panels
+-- (class colours, gold numbers, tags) are too pale on the light cards. Every
+-- text of the addon checks the card behind it; on a light card a light colour
+-- is darkened to a readable shade of the same hue. Dark cards (header, menu,
+-- buttons, pills) keep the colours as they are.
+local function lum(r, g, b) return 0.299 * r + 0.587 * g + 0.114 * b end
+
+local function lightBehind(fs)
+  local f = fs:GetParent()
+  for _ = 1, 12 do
+    if not f then return false end
+    if f.GetBackdropColor then
+      local ok, r, g, b, a = pcall(f.GetBackdropColor, f)
+      if ok and r and (a or 1) > 0.5 then return lum(r, g, b) > 0.5 end
+    end
+    f = f.GetParent and f:GetParent() or nil
+  end
+  return false
+end
+
+local function darken(r, g, b)
+  local l = lum(r, g, b)
+  if l <= 0.4 then return r, g, b end
+  local k = 0.24 / l
+  return r * k, g * k, b * k
+end
+W.Darken = darken
+
+local function fixHex(hex)
+  local r, g, b = tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+  if lum(r, g, b) <= 0.4 then return hex end
+  r, g, b = darken(r, g, b)
+  return string.format("%02x%02x%02x", math.floor(r * 255), math.floor(g * 255), math.floor(b * 255))
+end
+
+local function readable(fs)
+  local setText, setColor, setFmt = fs.SetText, fs.SetTextColor, fs.SetFormattedText
+  local function on() return T.Current().key == "alliance" and lightBehind(fs) end
+  fs.SetText = function(self, t)
+    if type(t) == "string" and t:find("|c", 1, true) and on() then
+      t = t:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. fixHex(hex) end)
+    end
+    return setText(self, t)
+  end
+  fs.SetFormattedText = function(self, f, ...) return self:SetText(string.format(f, ...)) end
+  fs.SetTextColor = function(self, r, g, b, a)
+    if r and g and b and lum(r, g, b) > 0.4 and on() then r, g, b = darken(r, g, b) end
+    return setColor(self, r, g, b, a)
+  end
+  -- the card behind may only be known once the text sits in the window: check again when shown
+  return fs
+end
+W.Readable = readable
+
 function W.Text(parent, size, color, flags)
   local fs = parent:CreateFontString(nil, "OVERLAY")
+  readable(fs)
   fs:SetFont("Fonts\\FRIZQT__.TTF", size or 11, flags or "")
   local c = W.C()[color or "text"] or color
   fs:SetTextColor(c[1], c[2], c[3])
@@ -187,7 +242,7 @@ function W.IconButton(parent, name, size, tip)
   b.icon:SetPoint("CENTER")
   b:SetScript("OnEnter", function(self)
     self:SetBackdropColor(th.panel2[1], th.panel2[2], th.panel2[3], 0.9)
-    self.icon:SetVertexColor(th.title[1], th.title[2], th.title[3])
+    self.icon:SetVertexColor(th.htitle[1], th.htitle[2], th.htitle[3])
     if self.tip then
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
       GameTooltip:SetText(type(self.tip) == "function" and self.tip() or self.tip)
@@ -288,8 +343,8 @@ function W.Scroll(parent)
   s:SetScript("OnSizeChanged", function(self, w) c:SetWidth(w) end)
   function s:SetContentHeight(h)
     c:SetHeight(math.max(1, h))
-    local max = math.max(0, h - self:GetHeight())
-    if self:GetVerticalScroll() > max then self:SetVerticalScroll(max) end
+    local max = math.max(0, h - (self:GetHeight() or 0))
+    if (self:GetVerticalScroll() or 0) > max then self:SetVerticalScroll(max) end
   end
   return s
 end
@@ -531,7 +586,7 @@ showLevel = function(node, depth, anchor)
     r.line:SetShown(isDiv)
     r.text:SetShown(not isDiv)
     r.text:SetText(n.text or "")
-    r.text:SetTextColor(n.kind == "title" and W.C().title[1] or W.C().menuText[1], n.kind == "title" and W.C().title[2] or W.C().menuText[2], n.kind == "title" and W.C().title[3] or W.C().menuText[3])
+    r.text:SetTextColor(n.kind == "title" and W.C().htitle[1] or W.C().menuText[1], n.kind == "title" and W.C().htitle[2] or W.C().menuText[2], n.kind == "title" and W.C().htitle[3] or W.C().menuText[3])
     r.mark:SetShown(n.kind == "radio" and n.isSel and n.isSel() or false)
     r.arrow:SetShown(#n.items > 0)
     r.hl:SetShown(n.kind ~= "title" and not isDiv)

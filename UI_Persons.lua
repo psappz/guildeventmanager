@@ -24,7 +24,9 @@ local function build(p)
     r.link:SetPoint("LEFT", 256, 0)
     return r
   end)
-  p.visL = W.Text(left, 10, "muted"); p.visL:SetPoint("TOPLEFT", p.mine, "BOTTOMLEFT", 0, -12); p.visL:SetText(L.PS_VIS)
+  p.fixed = W.Text(left, 10, "title"); p.fixed:SetPoint("TOPLEFT", p.mine, "BOTTOMLEFT", 0, -8); p.fixed:SetPoint("RIGHT", left, "RIGHT", 0, 0)
+  p.fixed:SetJustifyH("LEFT")
+  p.visL = W.Text(left, 10, "muted"); p.visL:SetPoint("TOPLEFT", p.fixed, "BOTTOMLEFT", 0, -12); p.visL:SetText(L.PS_VIS)
   p.vis = W.Dropdown(left, 240, function()
     local o = {}
     for _, v in ipairs(PS.VIS) do o[#o + 1] = { v, L["PS_VIS_" .. v] } end
@@ -54,8 +56,9 @@ local function build(p)
     local ka, km = G.Resolve(a), G.Resolve(m)
     if not ka then p.msg:SetText(L.PS_UNKNOWN:format(a)); return end
     if not km then p.msg:SetText(L.PS_UNKNOWN:format(m)); return end
-    if PS.Assign(ka, PS.MainOf(km)) then
-      p.msg:SetText(L.PS_DONE:format(G.Display(ka), G.Display(PS.MainOf(km))))
+    if ka == km then p.msg:SetText(""); return end
+    if PS.Assign(ka, km) then
+      p.msg:SetText(L.PS_DONE:format(G.Display(ka), G.Display(km)))
       p.twink:SetText(""); p.ofMain:SetText("")
     end
   end)
@@ -77,15 +80,18 @@ end
 
 local function refresh(p)
   local mine = PS.MyChars()
+  local fixed = PS.LeadFixed()
   for i, c in ipairs(mine) do
     local r = p.rows:Get(i)
     r.key = c.key
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -(i - 1) * 26); r:SetPoint("RIGHT", p.mine, "RIGHT", 0, 0)
     r.name:SetText(G.Display(c.key) .. (c.key == G.MyKey() and " *" or ""))
-    r.main:SetShown(not c.main and c.linked)
-    r.tag:SetShown(c.main); r.tag:SetText(L.PS_MAIN)
-    r.link:SetShown(not c.main); r.link:SetChecked(c.linked)
+    local isMain = (fixed and PS.MainOf(c.key) == c.key) or (not fixed and c.main)
+    r.main:SetShown(not fixed and not c.main and c.linked)
+    r.tag:SetShown(isMain and true or false); r.tag:SetText(L.PS_MAIN)
+    r.link:SetShown(not fixed and not c.main); r.link:SetChecked(c.linked)
   end
+  p.fixed:SetText(fixed and L.PS_LEAD_FIXED or "")
   p.rows:HideFrom(#mine + 1)
   p.mine:SetHeight(math.max(1, #mine * 26))
   p.vis:Refresh()

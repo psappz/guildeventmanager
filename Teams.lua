@@ -408,9 +408,9 @@ function T.Standings(e)
 end
 
 ---------------------------------------------------------------------------
--- Test event (/gem testteams [n] | off): a local "teams" event with n sign-ups
+-- Test event (/gem debug teams [n] | off): a local "teams" event with n sign-ups
 -- from the guild roster (invented names if the guild is smaller). It is never
--- sent (Comm drops test events) and /gem testteams off removes it.
+-- sent (Comm drops test events) and /gem debug teams off removes it.
 ---------------------------------------------------------------------------
 local FAKE = { "Durgash", "Krazja", "Morvok", "Telanis", "Zulkara", "Brakkar", "Ishara", "Gorrum", "Velith",
   "Nazgrul", "Shaari", "Torvak", "Mirela", "Ruktar", "Fenlira", "Ogrash", "Senjin", "Kaelris", "Grimtok", "Yasha" }

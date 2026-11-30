@@ -158,7 +158,16 @@ function G.ReadMarker()
   -- knew and read again later, otherwise the guild looks deactivated for a while.
   if text == nil or text == "" or (issecretvalue and issecretvalue(text)) then return false end
   local v, id = tostring(text):match(G.MARKER_PATTERN)
+  local before = ns.db.markers[key]
   ns.db.markers[key] = v and ("[GEM:" .. v .. ":" .. id .. "]") or false
+  -- 1.0: keep the code; if it disappears from the guild info (edited by
+  -- someone), the leadership is told and can paste the same code again
+  ns.db.lastMarker = ns.db.lastMarker or {}
+  if v then ns.db.lastMarker[key] = ns.db.markers[key] end
+  if type(before) == "string" and not v then
+    ns.db.lastMarker[key] = before
+    ns.Schedule("gemMarkerLost", 2, function() ns.Fire("MARKER_LOST", before) end)
+  end
   G.markerRead = key
   G.markerAt = GetTime()
   return true
@@ -255,5 +264,18 @@ end
 
 -- New marker for the guild master to paste (random check value)
 function G.NewMarker()
-  return string.format("[GEM:1:%04x]", math.random(0, 0xffff))
+  -- the same code as before, if the guild had one (1.0)
+  local key = G.StoreKey(true)
+  local last = key and ns.db and ns.db.lastMarker and ns.db.lastMarker[key]
+  if last then return last end
+  local m = string.format("[GEM:1:%04x]", math.random(0, 0xffff))
+  if key and ns.db then ns.db.lastMarker = ns.db.lastMarker or {}; ns.db.lastMarker[key] = m end
+  return m
+end
+
+-- 1.0: is the code in the message of the day instead of the guild info?
+function G.MarkerInMotd()
+  local ok, motd = pcall(function() return GetGuildRosterMOTD and GetGuildRosterMOTD() end)
+  if not ok or type(motd) ~= "string" or (issecretvalue and issecretvalue(motd)) then return false end
+  return motd:match(G.MARKER_PATTERN) ~= nil
 end

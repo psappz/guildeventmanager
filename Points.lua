@@ -130,6 +130,30 @@ function Pts.AddSelf(pot, amt, why, extra)
   return e
 end
 
+-- Seen in the guild roster (27.11.): a member with GEM reports that another
+-- member (who may not have GEM) went from below 60 to 60. Only a marker
+-- without points; every receiver checks the roster itself.
+function Pts.AddObserved(who, why, extra)
+  if why ~= "ding60" or not who or who == G.MyKey() then return nil end
+  if not ns.Comm.CanSend() then return nil end
+  local e = { id = U.NewId(), who = who, pot = "deed", amt = 0, why = why, ts = U.Now(), by = G.MyKey(), seen = 1 }
+  for k, v in pairs(extra or {}) do if e[k] == nil then e[k] = v end end
+  ledger()[e.id] = e
+  ns.Fire("POINTS_ADDED", e)
+  Pts.queue = Pts.queue or {}
+  Pts.queue[#Pts.queue + 1] = e
+  ns.Schedule("gemLedgerFlush", 0.5, Pts.Flush)
+  ns.Achievements.Check()
+  if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+  return e
+end
+
+local function observedOk(e, from)
+  if e.why ~= "ding60" or e.pot ~= "deed" or tonumber(e.amt) ~= 0 or e.by ~= from or e.who == from then return false end
+  local r = G.roster[e.who]
+  return r ~= nil and (tonumber(r.level) or 0) >= 60 and r.class == e.flag
+end
+
 local function selfEntryOk(e, from)
   return e.who == from and e.by == from and not Pts.CORE_POTS[e.pot]
     and selfAmtOk(e.amt, e.why) and e.why ~= "revert"
@@ -163,7 +187,7 @@ C.On("LEDG", function(data, from)
     -- above the cap only the guild master's own client is believed (also when
     -- relaying: an officer cannot pass on large entries, the guild master can)
     if type(e) == "table" and e.id and e.who and tonumber(e.amt) and not l[e.id]
-      and (selfEntryOk(e, from) or (manager and not Pts.OverCap(e.amt, from))) then
+      and (selfEntryOk(e, from) or observedOk(e, from) or (manager and not Pts.OverCap(e.amt, from))) then
       e.amt = tonumber(e.amt); e.ts = tonumber(e.ts) or U.Now()
       l[e.id] = e
       ns.Fire("POINTS_ADDED", e)
@@ -317,8 +341,8 @@ C.On("LEDGREQ", function(data, from, dist)
   if isGM() then
     U.Print(ns.L.AW_REQ_IN:format(G.Display(from), list[r.id].amt, G.Display(r.who)))
     if ns.Notices then
-      ns.Notices.Add({ key = "req:" .. r.id, group = ns.L.TAB_LEDGER,
-        text = ns.L.AW_REQ_IN:format(G.Display(from), list[r.id].amt, G.Display(r.who)), view = "ledgeraward" })
+      ns.Notices.Add({ key = "req:" .. r.id, gkey = "TAB_LEDGER", fmt = "AW_REQ_IN",
+        args = { G.Display(from), list[r.id].amt, G.Display(r.who) }, view = "ledgeraward" })
     end
   end
   if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end

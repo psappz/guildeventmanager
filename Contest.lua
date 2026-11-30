@@ -515,6 +515,7 @@ end
 
 -- every 30 s with the event tick: contests whose window ended
 function CT.Tick()
+  if ns.UIEvents and ns.UIEvents.AutoStandings then ns.SafeCall("standings", ns.UIEvents.AutoStandings) end
   for _, e in pairs((ns.Store() or {}).events or {}) do
     if CT.Is(e) and not told()[e.id] and not e.cendOpen and e.status ~= "cancelled" and CT.Ended(e) and U.Now() >= (e.start or 0) then
       if U.Now() - CT.Ended(e) < 3600 then CT.Announce(e) else told()[e.id] = U.Now() end

@@ -1,9 +1,9 @@
 local ADDON, ns = ...
--- /gem probe: what this client gives addons. WoW Forever runs a new engine
+-- /gem debug probe: what this client gives addons. WoW Forever runs a new engine
 -- with Classic rules, so some things (talent groups, lockouts, waypoints,
 -- protected buttons) are checked here instead of guessed. Modules add their
 -- own checks with API.AddProbe. The result goes to the chat and into
--- /gem export.
+-- /gem errors export.
 local U = ns.U
 local Pr = { checks = {} }
 ns.Probe = Pr
@@ -122,7 +122,7 @@ ns.SlashExt.probe = function() Pr.Run() end
 
 ns.Export.Add("Probe", function()
   local p = ns.db and ns.db.probe
-  if not p then return { "not run yet (/gem probe)" } end
+  if not p then return { "not run yet (/gem debug probe)" } end
   local out = { "run at: " .. p.at }
   for _, l in ipairs(p.lines) do out[#out + 1] = l end
   return out

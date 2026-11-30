@@ -604,7 +604,7 @@ function GA.Check()
         U.Print(ns.L.GA_EARNED_CHAT:format(name))
         if ns.Notices and ns.Notices.Add then
           ns.Notices.Add({ key = "gach:" .. f.x.def.id .. ":" .. f.tier .. ":" .. tostring(f.x.season or 0), group = "ach",
-            text = ns.L.GA_EARNED_CHAT:format(name), view = "achievements" })
+            fmt = "GA_EARNED_CHAT", args = { { ga = f.x.def.id, tier = f.tier } }, view = "achievements" })
         end
         ns.Fire("GUILD_ACHIEVEMENT_EARNED", f.x.def, f.tier, f.x.tierTs[f.tier])
       end)

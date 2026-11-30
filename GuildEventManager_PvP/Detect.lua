@@ -295,7 +295,7 @@ local function takeDead()
   end
 end
 
--- what the module saw at the last kills (for /gem pvpcheck and /gem export)
+-- what the module saw at the last kills (for /gem debug pvp and /gem errors export)
 P.killDiag = {}
 local function diagKill(source, name)
   local t = U.UnitTrue(UnitExists, "target")
@@ -399,7 +399,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
   elseif event == "PLAYER_PVP_KILLS_CHANGED" then
     core.Schedule("gemPvpHK", 0.3, checkKills)
   elseif event == "CHAT_MSG_COMBAT_HONOR_GAIN" then
-    -- diagnostics for /gem pvpcheck: what the client really delivers
+    -- diagnostics for /gem debug pvp: what the client really delivers
     if core.db then
       core.db.pvpDiag = core.db.pvpDiag or {}
       core.db.pvpDiag.honorLine = secret(arg1) and "<secret>" or tostring(arg1)
@@ -459,7 +459,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
 end)
 
 ---------------------------------------------------------------------------
--- Death recap test (/gem recap): does the game's own death recap name the
+-- Death recap test (/gem debug recap): does the game's own death recap name the
 -- enemy who killed us? Details! reads it the same way: the server-side damage
 -- meter (C_DamageMeter, type "Deaths") lists the dead with a deathRecapID,
 -- C_DeathRecap gives the last hits with sourceName - readable after combat only.
@@ -574,7 +574,7 @@ core.SlashExt.recap = function(rest)
   U.Print(r.killer and ("killer: " .. tostring(r.killer)) or "killer: -")
 end
 
--- /gem pvpcheck: what this client lets the module read
+-- /gem debug pvp: what this client lets the module read
 core.SlashExt.pvpcheck = function()
   local ver, build = GetBuildInfo and GetBuildInfo()
   U.Print(("build=%s (%s)  secrets=%s  HK=%s  recap=%s  nameplates=%s"):format(tostring(ver), tostring(build),
@@ -589,7 +589,7 @@ core.SlashExt.pvpcheck = function()
       tostring(k.name), k.source, tostring(k.target), tostring(k.player), tostring(k.dead), tostring(k.nameSecret), tostring(k.cached), k.seen))
   end
   local r = d and d.recap and d.recap[1]
-  U.Print(("last death recap: %s · killer %s (/gem recap last)"):format(tostring(r and r.at), tostring(r and r.killer)))
+  U.Print(("last death recap: %s · killer %s (/gem debug recap last)"):format(tostring(r and r.at), tostring(r and r.killer)))
 end
 
 ---------------------------------------------------------------------------
@@ -639,7 +639,7 @@ core.On("POINTS_ADDED", function(e)
   core.Schedule("gemPvpRevenge", 3, flushRevenges)
 end)
 
--- /gem revenge: shows every blood-debt message once with sample names (nothing is saved or sent)
+-- /gem debug revenge: shows every blood-debt message once with sample names (nothing is saved or sent)
 core.SlashExt.revenge = function()
   local r = P.Rules()
   local word = T.Word("DEBT")

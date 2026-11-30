@@ -1084,7 +1084,7 @@ API.AddCommand("raid", function(arg)
 end)
 
 ---------------------------------------------------------------------------
--- /gem probe: dual spec, lockouts, amulet on this client
+-- /gem debug probe: dual spec, lockouts, amulet on this client
 ---------------------------------------------------------------------------
 API.AddProbe("pve", function()
   local P = core.Probe
@@ -1227,3 +1227,24 @@ API.AddProbe("raidspells", function()
 end)
 
 core.HelpExt = (core.HelpExt or "") .. " · /gem raid [an|vorläufig|spät|bank|ab|import]"
+
+-- Demo for screenshots (/gem debug demo): a raid tomorrow with sign-ups and roles
+core.On("DEMO_START", function(info)
+  local m, now, ev = info.members, info.now, info.store.events
+  local ROLE = { WARRIOR = "mt", PRIEST = "heal", SHAMAN = "heal", PALADIN = "heal", DRUID = "heal", MAGE = "range",
+    HUNTER = "range", WARLOCK = "range", ROGUE = "melee" }
+  local sig, tanks = {}, 0
+  for i, k in ipairs(m) do
+    local r = info.roster[k]
+    if r and i <= 14 then
+      local role = ROLE[r.class] or "melee"
+      if r.class == "WARRIOR" then tanks = tanks + 1; role = (tanks == 1) and "mt" or (tanks == 2) and "ot" or "melee" end
+      sig[k] = { on = true, st = (i == 14) and "bench" or "in", c = r.class, f = { role = role, class = r.class }, t = now - i * 3600, lv = 60 }
+    end
+  end
+  local d = date("*t", now + 86400)
+  local start = time({ year = d.year, month = d.month, day = d.day, hour = 20, min = 0 })
+  ev.demoRaid = { id = "demoRaid", type = "raid_barrow", name = (R.TPL and R.TPL.barrow and R.TplName and R.TplName(R.TPL.barrow)) or "Raid",
+    desc = "", leader = m[4], kind = "short", start = start, group = "raid", gmax = 10, status = "planned", signups = sig,
+    upd = now, created = now - 2 * 86400, by = m[4] }
+end)

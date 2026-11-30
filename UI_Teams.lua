@@ -477,7 +477,7 @@ function V.Refresh()
   p.scroll:SetContentHeight(rowTop + rowH)
 end
 
--- opens the event detail on the teams tab (API.ShowTeams, /gem testteams)
+-- opens the event detail on the teams tab (API.ShowTeams, /gem debug teams)
 function V.Show(e)
   if not e or not ns.EventsUI then return end
   ns.EventsUI.OpenDetail(e, "teams")

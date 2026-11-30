@@ -140,20 +140,40 @@ local function seenStore()
   return s.modSeen
 end
 
+-- 1.0: texts are built when shown (language of the moment); several new
+-- modules at once (a new member) give one notice; a chat line once per login
+-- tells about them, as the bell is only seen in the window.
 function K.CheckNew()
   local seen = seenStore()
   if not seen or ns.demo then return end
+  local fresh = {}
   for id, info in pairs(K.List()) do
     if not seen[id] then
       seen[id] = true
-      local installed = ns.Modules.Installed(id)
-      local by = info.by and G.Display(info.by) or "?"
-      ns.Notices.Add({
-        key = "mod:" .. id, group = "module", mod = id,
-        text = L().MOD_NEW_NOTICE:format(info.name or id, by) .. (installed and "" or ("  " .. U.Color(U.WARN, L().MOD_NOT_INSTALLED))),
-      })
+      fresh[#fresh + 1] = id
       ns.Fire("MODULE_NEW", id)
     end
+  end
+  if #fresh == 0 then seen._init = true; return end
+  table.sort(fresh)
+  if #fresh == 1 then
+    local id = fresh[1]
+    local info = K.Info(id) or {}
+    ns.Notices.Add({ key = "mod:" .. id, group = "module", mod = id, fmt = "MOD_NEW_NOTICE",
+      args = { { mod = id }, info.by and G.Display(info.by) or "?" } })
+  else
+    ns.Notices.Add({ key = "mods:" .. table.concat(fresh, ","), group = "module", fmt = "MOD_NEW_MANY",
+      args = { #fresh, { mods = fresh } }, view = "modules" })
+  end
+  -- chat: only modules this player has not installed and may want
+  local missing = {}
+  for _, id in ipairs(fresh) do
+    if not ns.Modules.Installed(id) and not K.IsCore(id) and K.IsInterested(id) then missing[#missing + 1] = id end
+  end
+  if #missing > 0 then
+    local names = {}
+    for _, id in ipairs(missing) do local i = K.Info(id); names[#names + 1] = i and i.name or id end
+    U.Print(L().MOD_NEW_CHAT:format(table.concat(names, ", ")))
   end
   seen._init = true
 end
@@ -219,7 +239,7 @@ function K.SeeVersions(vs, from)
         if K.Newer(v, mine) and store.told[id] ~= v then
           store.told[id] = v
           local name = id == "core" and "GuildEventManager" or ((ns.Modules.modules[id] and (ns.Modules.modules[id].name or ns.L[ns.Modules.modules[id].nameKey])) or id)
-          ns.Notices.Add({ key = "ver:" .. id, group = "update", text = L().VERSION_NEWER:format(name, v, mine), view = "settings" })
+          ns.Notices.Add({ key = "ver:" .. id, group = "update", fmt = "VERSION_NEWER", args = { id == "core" and "GuildEventManager" or { mod = id }, v, mine }, view = "settings" })
           ns.Fire("NEWER_VERSION", id, v)
         elseif K.Newer(mine, v) then behind = true end
       end

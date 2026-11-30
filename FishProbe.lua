@@ -1,5 +1,5 @@
 local ADDON, ns = ...
--- /gem probe fish: a recorder for the Stranglethorn Fishing Extravaganza.
+-- /gem debug probe fish: a recorder for the Stranglethorn Fishing Extravaganza.
 -- It notes what this client tells addons during the tournament (yells of the
 -- event NPCs, system messages, fishing loot, quest turn-ins, honor kills,
 -- whether enemies fish or wear a fishing pole) into the saved variables, so
@@ -94,10 +94,29 @@ end
 
 local EVENTS = {
   "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_EMOTE", "CHAT_MSG_RAID_BOSS_EMOTE",
-  "CHAT_MSG_SYSTEM", "CHAT_MSG_LOOT", "LOOT_OPENED", "QUEST_TURNED_IN", "QUEST_COMPLETE",
+  "CHAT_MSG_SYSTEM", "CHAT_MSG_LOOT", "LOOT_OPENED", "LOOT_READY", "QUEST_TURNED_IN", "QUEST_COMPLETE",
   "CHAT_MSG_COMBAT_HONOR_GAIN", "PLAYER_PVP_KILLS_CHANGED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
   "UNIT_SPELLCAST_CHANNEL_START", "PLAYER_REGEN_DISABLED", "INSPECT_READY", "ZONE_CHANGED_NEW_AREA", "BAG_UPDATE_DELAYED",
 }
+
+-- name of the last world object under the mouse (fishing schools have no
+-- unit; their tooltip shows the name, e.g. "School of Tastyfish")
+local lastObj, tipHooked
+local function hookTip()
+  if tipHooked or not GameTooltip or not GameTooltip.HookScript then return end
+  tipHooked = true
+  GameTooltip:HookScript("OnShow", function(tt)
+    if not rec then return end
+    if tt.GetUnit and tt:GetUnit() then return end
+    local owner = tt.GetOwner and tt:GetOwner()
+    if owner and owner ~= UIParent and owner ~= WorldFrame then return end
+    local fs = _G.GameTooltipTextLeft1
+    local t = fs and fs.GetText and fs:GetText()
+    if t == nil or secretV(t) then return end
+    t = sv(t)
+    if t ~= "" and t ~= lastObj then lastObj = t; add("object", t) end
+  end)
+end
 
 local function onEvent(_, event, ...)
   if not rec then return end
@@ -116,6 +135,20 @@ local function onEvent(_, event, ...)
       items[#items + 1] = (l:match("item:(%d+)") or "?") .. "x" .. sv(qty) .. " " .. sv(name)
     end
     add("loot", "fishing=" .. sv(fishing), table.concat(items, " | "), GetSubZoneText and GetSubZoneText() or "")
+  elseif event == "LOOT_READY" then
+    -- where the catch comes from: a school (GameObject with its own id) or the
+    -- bobber in open water; read before auto loot empties the slots
+    if IsFishingLoot and IsFishingLoot() and GetLootSourceInfo then
+      local src = {}
+      for i = 1, (GetNumLootItems and GetNumLootItems() or 0) do
+        local ok, guid = pcall(GetLootSourceInfo, i)
+        local g = ok and sv(guid) or "?"
+        local kind, id = g:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
+        local k = (kind or g) .. ":" .. (id or "?")
+        if not src[k] then src[k] = true; src[#src + 1] = k end
+      end
+      add("fish_source", table.concat(src, " "), lastObj or "", GetSubZoneText and GetSubZoneText() or "")
+    end
   elseif event == "QUEST_TURNED_IN" then
     add("quest_done", sv(a1), "xp=" .. sv(a2) .. " money=" .. sv(select(3, ...)))
   elseif event == "QUEST_COMPLETE" then
@@ -172,18 +205,20 @@ function FP.Start(auto)
   local old = ns.db.fishLog
   if type(old) == "table" and not old.stopped and old.server and serverNow() - old.server < 4 * 3600 and type(old.e) == "table" then
     rec = old
+    hookTip()
     for _, e in ipairs(EVENTS) do pcall(f.RegisterEvent, f, e) end
     lastCount = nil
     add("resume", "after reload")
-    U.Print("Fishing recorder goes on (" .. #rec.e .. " entries so far) · /gem probe fish off")
+    U.Print("Fishing recorder goes on (" .. #rec.e .. " entries so far) · /gem debug probe fish off")
     return
   end
+  hookTip()
   ns.db.fishLog = { at = date("%Y-%m-%d %H:%M"), server = serverNow(), auto = auto or nil, e = {} }
   rec = ns.db.fishLog
   for _, e in ipairs(EVENTS) do pcall(f.RegisterEvent, f, e) end
   lastCount = nil
   snapshot()
-  U.Print("Fishing recorder ON – notes the tournament for the plugin. Stops after 4 h · /gem probe fish off")
+  U.Print("Fishing recorder ON – notes the tournament for the plugin. Stops after 4 h · /gem debug probe fish off")
 end
 
 function FP.Stop(quiet)
@@ -231,7 +266,7 @@ ticker:SetScript("OnUpdate", function(_, dt)
   end
 end)
 
--- /gem probe [fish [on|off|show]]
+-- /gem debug probe [fish [on|off|show]]
 local plain = ns.SlashExt.probe
 ns.SlashExt.probe = function(rest)
   local a, b = (rest or ""):lower():match("^%s*(%S*)%s*(%S*)")

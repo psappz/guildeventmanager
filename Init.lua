@@ -78,6 +78,8 @@ function ns.FoldRealms(db)
 end
 
 local function initDB()
+  -- 1.0: a first installation (no saved variables yet) – officers get a short introduction
+  if GuildEventManagerDB == nil then ns.freshInstall = true end
   GuildEventManagerDB = GuildEventManagerDB or {}
   local db = GuildEventManagerDB
   db.guilds = db.guilds or {}
@@ -87,6 +89,7 @@ local function initDB()
   db.chars[U.CharKey()] = db.chars[U.CharKey()] or {}
   ns.db = db
   ns.char = db.chars[U.CharKey()]
+  if ns.freshInstall then db.introPending = time() end
 end
 
 -- Activation follows the marker in the guild info. Until it is there the
@@ -133,7 +136,7 @@ local function showDebug()
   for i = 1, math.min(3, GetNumGuildMembers and GetNumGuildMembers() or 0) do raw[#raw + 1] = tostring((GetGuildRosterInfo(i))) end
   local ver, build = GetBuildInfo and GetBuildInfo()
   U.Print(("client=%s (%s)"):format(tostring(ver), tostring(build)))
-  U.Print(("me=%s / %s  key=%s  realm=%s  roster: %s"):format(tostring(UnitName("player")), tostring(select(2, UnitName("player"))),
+  U.Print(("me=%s / %s  key=%s  realm=%s  roster: %s"):format(tostring(UnitName("player")), tostring((select(2, UnitName("player")))),
     tostring(G.MyKey()), tostring(GetRealmName and GetRealmName()), table.concat(raw, ", ")))
   local log = ns.db.commLog or {}
   for i = math.min(#log, 10), 1, -1 do
@@ -143,28 +146,72 @@ local function showDebug()
 end
 
 ns.SlashExt = ns.SlashExt or {}   -- modules add commands: ns.SlashExt.drum = function(rest) end
+ns.DebugExt = ns.DebugExt or {}   -- test and diagnosis: /gem debug <name> (1.0)
+
+-- 1.0: players see only the commands that make sense for them; every test and
+-- diagnosis command lives under /gem debug. Old names still answer with a hint.
+local MOVED = { probe = "probe", export = "export", demo = "demo", tabard = "tabard", testteams = "teams", alliance = "alliance",
+  allianz = "alliance", horde = "horde", look = "look", wanted = "wanted", recap = "recap", pvpcheck = "pvp", revenge = "revenge",
+  holiday = "holiday" }
+local function moveDebug()
+  for old, new in pairs(MOVED) do
+    local fn = ns.SlashExt[old]
+    if fn and not ns.DebugExt[new] then ns.DebugExt[new] = fn end
+    if fn or ns.DebugExt[new] then
+      ns.SlashExt[old] = function() U.Print(ns.L.DEBUG_MOVED:format("/gem debug " .. new)) end
+    end
+  end
+end
+ns.MoveDebugCommands = moveDebug
+
+ns.DebugExt.status = function()
+  for _, l in ipairs(ns.Minimap.StatusLines()) do U.Print(l[1]) end
+  U.Print(ns.Family.Line(ns.L.FAMILY))
+end
+ns.DebugExt.sync = function() ns.helloSent = false; ns.wasActive = false; ns.CheckActivation() end
+ns.DebugExt.plaque = function(rest)
+  local f = (rest or ""):lower()
+  if f:find("^gu") or f:find("^gi") then ns.SafeCall("plaque", ns.Plaque.TestGuild)   -- /gem debug plaque guild
+  else ns.SafeCall("plaque", ns.Plaque.Test, f:find("^al") and "alliance" or f:find("^ho") and "horde" or nil) end
+end
+ns.DebugExt.log = function() showDebug() end
+
+local function debugCmd(rest)
+  local sub, args = (rest or ""):match("^%s*(%S*)%s*(.-)%s*$")
+  sub = (sub or ""):lower()
+  if sub == "" then
+    showDebug()
+    local list = {}
+    for k in pairs(ns.DebugExt) do list[#list + 1] = k end
+    table.sort(list)
+    U.Print(ns.L.DEBUG_LIST .. " " .. table.concat(list, ", "))
+  elseif ns.DebugExt[sub] then ns.SafeCall("debug:" .. sub, ns.DebugExt[sub], args)
+  else U.Print(ns.L.DEBUG_UNKNOWN:format(sub)) end
+end
+
+local function errorsCmd(rest)
+  local a = (rest or ""):lower():match("^%s*(%S*)")
+  if a == "clear" then ns.db.errors = {}; ns.db.unseenErrors = false; U.Print(ns.L.ERRORS_CLEARED)
+  elseif a == "export" and ns.DebugExt.export then ns.SafeCall("export", ns.DebugExt.export, rest:match("full") and "full" or "")
+  else showErrors(); U.Print(ns.L.ERRORS_HINT) end
+end
 
 SLASH_GUILDEVENTMANAGER1, SLASH_GUILDEVENTMANAGER2 = "/guildeventmanager", "/gem"
 SlashCmdList.GUILDEVENTMANAGER = function(msg)
   local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
   cmd = (cmd or ""):lower()
+  if not ns.debugMoved then ns.debugMoved = true; moveDebug() end
   if cmd == "" then ns.SafeCall("open", ns.UI.Toggle)
   elseif cmd == "events" or cmd == "banner" or cmd == "settings" or cmd == "home" or cmd == "ledger" then ns.SafeCall("open", ns.UI.Show, cmd)
   elseif cmd == "ach" or cmd == "achievements" or cmd == "erfolge" then ns.SafeCall("open", ns.UI.Show, "ach")
-  elseif cmd == "plaque" or cmd == "plakette" then
-    local f = rest:lower()
-    if f:find("^gu") or f:find("^gi") then ns.SafeCall("plaque", ns.Plaque.TestGuild)   -- /gem plaque guild
-    else ns.SafeCall("plaque", ns.Plaque.Test, f:find("^al") and "alliance" or f:find("^ho") and "horde" or nil) end
-  elseif cmd == "status" then
-    for _, l in ipairs(ns.Minimap.StatusLines()) do U.Print(l[1]) end
-    U.Print(ns.Family.Line(ns.L.FAMILY))
   elseif cmd == "minimap" then ns.Minimap.ToggleShown()
-  elseif cmd == "debug" then showDebug()
-  elseif cmd == "sync" then ns.helloSent = false; ns.wasActive = false; ns.CheckActivation()
-  elseif cmd == "errors" then showErrors()
-  elseif cmd == "clearerrors" then ns.db.errors = {}; ns.db.unseenErrors = false; U.Print(ns.L.ERRORS_CLEARED)
+  elseif cmd == "errors" then errorsCmd(rest)
+  elseif cmd == "debug" then debugCmd(rest)
+  elseif cmd == "clearerrors" then U.Print(ns.L.DEBUG_MOVED:format("/gem errors clear"))
+  elseif cmd == "status" or cmd == "sync" or cmd == "plaque" or cmd == "plakette" then
+    U.Print(ns.L.DEBUG_MOVED:format("/gem debug " .. (cmd == "plakette" and "plaque" or cmd)))
   elseif ns.SlashExt[cmd] then ns.SafeCall("slash:" .. cmd, ns.SlashExt[cmd], rest)
-  else U.Print(ns.L.HELP .. " · /gem home · /gem ledger · /gem probe" .. (ns.HelpExt or "")) end
+  else U.Print(ns.L.HELP .. " · /gem events · /gem ach · /gem banner · /gem ledger · /gem minimap · /gem errors" .. (ns.HelpExt or "")) end
 end
 
 local handlers = {}

@@ -724,7 +724,7 @@ C.On("EVT", function(data, from)
     pcall(PlaySound, SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959)
   end
   if not old and not muted and E.IsOpen(e) and ns.Notices then
-    ns.Notices.Add({ key = "ev:" .. e.id, group = ns.L.TAB_EVENTS, text = ns.L.NOTICE_NEW_EVENT:format(e.name, U.FormatTime(e.start)), ev = e.id })
+    ns.Notices.Add({ key = "ev:" .. e.id, gkey = "TAB_EVENTS", fmt = "NOTICE_NEW_EVENT", args = { e.name, { t = e.start } }, ev = e.id })
   end
   ns.Achievements.Dirty()
   if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
@@ -883,7 +883,7 @@ function E.CheckInvites()
     if not noticed[e.id] and ns.Notices then
       noticed[e.id] = true
       ns.Notices.Remove("ev:" .. e.id)
-      ns.Notices.Add({ key = "ask:" .. e.id, group = ns.L.TAB_EVENTS, text = ns.L.NOTICE_ASK:format(e.name, U.FormatTime(e.start)), ev = e.id })
+      ns.Notices.Add({ key = "ask:" .. e.id, gkey = "TAB_EVENTS", fmt = "NOTICE_ASK", args = { e.name, { t = e.start } }, ev = e.id })
     end
   end
   for id in pairs(noticed) do

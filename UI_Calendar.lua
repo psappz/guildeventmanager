@@ -12,7 +12,7 @@ local DOT = "Interface\\AddOns\\GuildEventManager\\Media\\cal_dot"
 local CELL_H, HEAD_H, TITLE_H, BTN_H = 22, 12, 16, 18
 local GRID_H = HEAD_H + 6 * CELL_H            -- the week view uses the same height
 local LINE_H = 12
-local HEIGHT = 6 + TITLE_H + GRID_H + 6 + BTN_H + 4
+local HEIGHT = 200   -- 1.0: fixed at the bottom of the side bar, the menu above scrolls
 
 -- colours of the event types; a type may set its own `color = { r, g, b }`
 local COLORS = {
@@ -109,7 +109,7 @@ local function build(side)
   f:SetHeight(HEIGHT)
   f.line = f:CreateTexture(nil, "ARTWORK")
   f.line:SetHeight(1); f.line:SetPoint("TOPLEFT"); f.line:SetPoint("TOPRIGHT")
-  f.title = W.Text(f, 11, "title")
+  f.title = W.Text(f, 11, "htitle")
   f.title:SetPoint("TOPLEFT", 2, -6); f.title:SetPoint("RIGHT", -2, 0)
   f.title:SetWordWrap(false)
 
@@ -118,21 +118,21 @@ local function build(side)
   f.month:SetPoint("TOPLEFT", 0, -6 - TITLE_H); f.month:SetPoint("RIGHT"); f.month:SetHeight(GRID_H)
   f.heads, f.cells = {}, {}
   for i = 1, 7 do
-    local h = W.Text(f.month, 9, "muted")
+    local h = W.Text(f.month, 9, "navMuted")
     h:SetJustifyH("CENTER")
     f.heads[i] = h
   end
   for i = 1, 42 do
     local c = CreateFrame("Button", nil, f.month, "BackdropTemplate")
     W.Paint(c, { 0, 0, 0, 0 }, { 0, 0, 0, 0 })
-    c.num = W.Text(c, 9, "text"); c.num:SetPoint("TOP", 0, -2); c.num:SetJustifyH("CENTER")
+    c.num = W.Text(c, 9, "nav"); c.num:SetPoint("TOP", 0, -2); c.num:SetJustifyH("CENTER")
     c.dots = {}
     for d = 1, 3 do
       local t = c:CreateTexture(nil, "ARTWORK")
       t:SetTexture(DOT); t:SetSize(5, 5)
       c.dots[d] = t
     end
-    c.plus = W.Text(c, 8, "title"); c.plus:SetText("+")
+    c.plus = W.Text(c, 8, "htitle"); c.plus:SetText("+")
     c:SetScript("OnEnter", function(self)
       if not self.list or #self.list == 0 then return end
       local th2 = T.Current()
@@ -153,14 +153,14 @@ local function build(side)
   f.week = CreateFrame("Frame", nil, f)
   f.week:SetPoint("TOPLEFT", 0, -6 - TITLE_H); f.week:SetPoint("RIGHT"); f.week:SetHeight(GRID_H)
   f.days, f.lines = {}, {}
-  for i = 1, 7 do f.days[i] = W.Text(f.week, 9, "text") end
+  for i = 1, 7 do f.days[i] = W.Text(f.week, 9, "nav") end
   for i = 1, math.floor(GRID_H / LINE_H) do
     local l = CreateFrame("Button", nil, f.week)
     l:SetHeight(LINE_H)
     l.bar = l:CreateTexture(nil, "ARTWORK"); l.bar:SetWidth(3); l.bar:SetPoint("TOPLEFT", 0, -1); l.bar:SetPoint("BOTTOMLEFT", 0, 1)
     l.bar:SetColorTexture(1, 1, 1, 1)
     l.hl = l:CreateTexture(nil, "BACKGROUND"); l.hl:SetAllPoints(); l.hl:SetColorTexture(1, 1, 1, 0.08); l.hl:Hide()
-    l.text = W.Text(l, 9, "text"); l.text:SetPoint("LEFT", 6, 0); l.text:SetPoint("RIGHT", -1, 0); l.text:SetWordWrap(false)
+    l.text = W.Text(l, 9, "nav"); l.text:SetPoint("LEFT", 6, 0); l.text:SetPoint("RIGHT", -1, 0); l.text:SetWordWrap(false)
     l:SetScript("OnEnter", function(self)
       if not self.ev then return end
       self.hl:Show(); showTip(self, { self.ev }, ns.L.CAL_CLICK)
@@ -256,9 +256,9 @@ local function refreshMonth(f)
     c.num:SetText(dt.day)
     local inMonth = dt.month == t.month
     local isToday = dayKey(day) == tk
-    W.Color(c.num, isToday and "title" or (inMonth and "text" or "muted"))
+    W.Color(c.num, isToday and "htitle" or (inMonth and "nav" or "navMuted"))
     c.num:SetAlpha(inMonth and 1 or 0.55)
-    c:SetBackdropBorderColor(th.title[1], th.title[2], th.title[3], isToday and 1 or 0)
+    c:SetBackdropBorderColor(th.htitle[1], th.htitle[2], th.htitle[3], isToday and 1 or 0)
     local list = map[dayKey(day)] or {}
     c.list = list
     local n = math.min(#list, 3)
@@ -311,7 +311,7 @@ local function refreshWeek(f)
     local lab = f.days[i]
     lab:ClearAllPoints(); lab:SetPoint("TOPLEFT", 2, -y - 2)
     lab:SetText((d2[i] or "") .. " " .. date("%d.", day))
-    W.Color(lab, dayKey(day) == tk and "title" or "muted")
+    W.Color(lab, dayKey(day) == tk and "htitle" or "navMuted")
     for j = 1, alloc[i] do
       li = li + 1
       local l = f.lines[li]
@@ -319,15 +319,15 @@ local function refreshWeek(f)
       l:ClearAllPoints(); l:SetPoint("TOPLEFT", 40, -y); l:SetPoint("RIGHT", f.week, "RIGHT", 0, 0)
       l.ev, l.day = nil, nil
       if #list == 0 then
-        l.bar:Hide(); l.text:SetText("–"); W.Color(l.text, "muted")
+        l.bar:Hide(); l.text:SetText("–"); W.Color(l.text, "navMuted")
       elseif j == alloc[i] and #list > alloc[i] then
-        l.bar:Hide(); l.text:SetText(L.CAL_MORE:format(#list - alloc[i] + 1)); W.Color(l.text, "title")
+        l.bar:Hide(); l.text:SetText(L.CAL_MORE:format(#list - alloc[i] + 1)); W.Color(l.text, "htitle")
         l.day = day
       else
         local e = list[j]
         local col = C.Color(e)
         l.bar:SetVertexColor(col[1], col[2], col[3], 1); l.bar:Show()
-        l.text:SetText(date("%H:%M", e.start) .. " " .. (e.name or "?")); W.Color(l.text, "text")
+        l.text:SetText(date("%H:%M", e.start) .. " " .. (e.name or "?")); W.Color(l.text, "nav")
         l.ev = e
       end
       l:Show()
@@ -344,8 +344,7 @@ function C.Refresh()
   local f = win.calendar
   local blocked = not ns.preview and (not G.InGuild() or not G.IsActivated())
   if UI.entryOf[win.current] == "settings" then blocked = true end   -- the side bar shows the settings menu
-  local room = (win.side:GetHeight() or 0) + (win.navBottom or -300) - 8
-  if blocked or room < HEIGHT then
+  if blocked then
     if f then f:Hide() end
     return
   end

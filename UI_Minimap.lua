@@ -5,7 +5,8 @@ local MM = {}
 ns.Minimap = MM
 
 local NAME = "GuildEventManager"
-local ICON = "Interface\\AddOns\\GuildEventManager\\Media\\gp_coin"   -- the GP coin
+local ICON = "Interface\\AddOns\\GuildEventManager\\Media\\gem_banner"   -- the guild banner (logo)
+local ICON_DOT = "Interface\\AddOns\\GuildEventManager\\Media\\gem_banner_dot"   -- with a red dot: unread notices (1.0)
 
 function MM.StatusLines()
   local L = ns.L
@@ -38,6 +39,8 @@ end
 local function fillTooltip(tt)
   tt:AddLine("GuildEventManager", 0.83, 0.69, 0.22)
   for _, l in ipairs(MM.StatusLines()) do tt:AddLine(l[1], l[2], l[3], l[4], true) end
+  local unread = ns.Notices and ns.Notices.Unread() or 0
+  if unread > 0 then tt:AddLine(ns.L.MINIMAP_UNREAD:format(unread), 1, 0.45, 0.35, true) end
   tt:AddLine(" ")
   tt:AddLine(ns.L.MINIMAP_TIP, 0.62, 0.71, 0.78, true)
 end
@@ -63,7 +66,18 @@ function MM.Create()
   m.minimapPos = m.minimapPos or 215
   DBI:Register(NAME, obj, m)
   MM.icon = DBI
+  MM.obj = obj
+  MM.UpdateDot()
 end
+
+-- red dot on the minimap button while notices are unread (1.0)
+function MM.UpdateDot()
+  if not MM.obj then return end
+  local want = (ns.Notices and ns.Notices.Unread() or 0) > 0 and ICON_DOT or ICON
+  if MM.obj.icon ~= want then MM.obj.icon = want end
+end
+ns.On("NOTICE", function() ns.SafeCall("minimapDot", MM.UpdateDot) end)
+ns.On("WINDOW_OPENED", function() ns.Schedule("gemMinimapDot", 1, function() ns.SafeCall("minimapDot", MM.UpdateDot) end) end)
 
 function MM.ToggleShown()
   if not MM.icon then return end

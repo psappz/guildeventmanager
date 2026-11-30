@@ -9,7 +9,7 @@ local U, G, T = ns.U, ns.Guild, ns.Theme
 local API = {}
 GuildEventManagerAPI = API
 
-API.version = 7   -- see docs/MODULES.md, section 6 (API changes)
+API.version = 8   -- see docs/MODULES.md, section 6 (API changes)
 API.coreVersion = ns.VERSION
 
 local function moduleId(id)
@@ -224,9 +224,11 @@ function API.ShowPlaque(name, sub, points, icon) ns.Plaque.Show(name, sub, point
 function API.Print(msg) U.Print(msg) end
 -- /gem <command> [args]
 function API.AddCommand(cmd, fn) ns.SlashExt[cmd:lower()] = fn end
--- Own section in the support export (/gem export): fn(full) returns a list of text lines
+-- 1.0 (API 8): a test or diagnosis command under /gem debug <cmd> (not shown to players)
+function API.AddDebugCommand(cmd, fn) ns.DebugExt = ns.DebugExt or {}; ns.DebugExt[cmd:lower()] = fn end
+-- Own section in the support export (/gem errors export): fn(full) returns a list of text lines
 function API.AddExport(id, fn) ns.Export.Add(id, fn) end
--- API 5: a check for /gem probe; fn() returns { { label, value }, ... }
+-- API 5: a check for /gem debug probe; fn() returns { { label, value }, ... }
 function API.AddProbe(id, fn) ns.Probe.Add(id, fn) end
 
 ---------------------------------------------------------------------------

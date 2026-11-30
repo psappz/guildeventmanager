@@ -1,5 +1,5 @@
 local ADDON, ns = ...
--- Data export for support: /gem export shows everything this client knows about
+-- Data export for support: /gem errors export shows everything this client knows about
 -- the own character, guild state, ledger and errors as plain text in a window.
 -- The player copies it (Ctrl+A, Ctrl+C) and sends it, e.g. pasted into Discord
 -- (long texts become a file there). Modules add their own section with

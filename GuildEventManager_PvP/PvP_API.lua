@@ -116,7 +116,7 @@ function P.DeedLabel(e)
 end
 
 ---------------------------------------------------------------------------
--- Section of the support export (/gem export)
+-- Section of the support export (/gem errors export)
 ---------------------------------------------------------------------------
 GuildEventManagerAPI.AddExport("PvP", function(full)
   local X = core.Export

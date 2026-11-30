@@ -1788,14 +1788,69 @@ function V.ShowStandings(e)
       ns.On(ev, function(x) if win:IsShown() and win.ev and x.id == win.ev.id then V.ShowStandings(win.ev) end end)
     end
   end
+  -- the event leader: end counting here, then the result with the points
+  if not win.lead then
+    win.lead = {}
+    win.lead.stop = W.Button(win.content, L.CONTEST_STOP, false, 20)
+    win.lead.award = W.Button(win.content, L.END_AND_AWARD, true, 20)
+    for _, x in ipairs({ win.lead.stop, win.lead.award }) do W.SetLabel(x, x.label:GetText()); x:SetPoint("BOTTOMLEFT", 0, 0); x:Hide() end
+    win.lead.stop:SetScript("OnClick", function()
+      local ev = win.ev
+      if not ev then return end
+      W.Dialog({ text = L.CONTEST_STOP .. "?", accept = L.CONTEST_STOP, onAccept = function()
+        ns.Contest.EndContest(ev, "leader"); V.ShowStandings(ev)
+      end })
+    end)
+    win.lead.award:SetScript("OnClick", function()
+      local ev = win.ev
+      if not ev then return end
+      V.OpenDetail(ev)
+      ns.Schedule("gemOpenAtt", 0.2, function() if V.panel then V.OpenAttendance(ev) end end)
+    end)
+    for _, ev in ipairs({ "EVENT_RESULTS", "EVENT_ENDED" }) do
+      ns.On(ev, function(x) if win:IsShown() and win.ev and x and x.id == win.ev.id then V.ShowStandings(win.ev) end end)
+    end
+  end
   win.ev = e
   win:SetTitle(e.name)
-  local lines = V.ContestLines(e, 8) or {}
+  local CT = ns.Contest
+  local lead = E.CanManage(e)
+  -- all participants (the own line always)
+  local lines = V.ContestLines(e, 25) or {}
   win.text:SetText(table.concat(lines, "\n"))
   local nb = V.RefreshEndButtons(win.endB, e)
-  win:Resize(240, math.max(80, 36 + win.text:GetStringHeight() + (nb > 0 and 28 or 0)))
+  if lead and win.endB.report:IsShown() then win.endB.report:Hide(); nb = nb - 1 end
+  local pending = CT.Pending(e)
+  win.lead.stop:SetShown(lead and not pending and CT.Running(e) or false)
+  win.lead.award:SetShown(lead and not pending and CT.Ended(e) and e.status ~= "done" and not e.result or false)
+  if win.lead.stop:IsShown() or win.lead.award:IsShown() then nb = nb + 1 end
+  win:Resize(260, math.max(80, 36 + win.text:GetStringHeight() + (nb > 0 and 28 or 0)))
   win:Open()
 end
+
+-- 1.0: the event leader gets the live window as soon as a contest runs
+-- (once per session and event; he may close it), every participant gets it
+-- with the end of counting (together with the big message)
+V.autoShown = {}
+local function participant(e)
+  local CT = ns.Contest
+  return E.CanManage(e) or CT.MyScore(e) ~= nil or E.IsSigned(e, G.MyKey())
+end
+function V.AutoStandings()
+  local CT = ns.Contest
+  for _, e in pairs((ns.Store() or {}).events or {}) do
+    if CT.Is(e) and not V.autoShown[e.id] and CT.Running(e) and E.CanManage(e) then
+      V.autoShown[e.id] = true
+      if not (ns.Catalog.Muted and ns.Catalog.Muted(e)) then V.ShowStandings(e) end
+    end
+  end
+end
+ns.On("EVENT_STARTED", function() ns.Schedule("gemAutoStand", 1, function() ns.SafeCall("standings", V.AutoStandings) end) end)
+ns.On("CONTEST_END", function(e)
+  if not (e and participant(e)) then return end
+  if ns.Catalog.Muted and ns.Catalog.Muted(e) then return end
+  ns.Schedule("gemEndStand" .. tostring(e.id), 0.3, function() ns.SafeCall("standings", V.ShowStandings, e) end)
+end)
 
 ---------------------------------------------------------------------------
 -- Rules of an event type (API 7): cards with symbol, title and text

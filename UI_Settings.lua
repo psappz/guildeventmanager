@@ -34,6 +34,11 @@ local function build(p)
   p.recheck = W.Button(left, L.SET_RECHECK, false, 22)
   p.recheck:SetPoint("LEFT", p.mkMarker, "RIGHT", 6, 0)
   p.recheck:SetScript("OnClick", function() G.markerRead = nil; G.RequestRoster(); ns.Schedule("gemRecheck", 1.5, ns.CheckActivation) end)
+  -- 1.0: the guided setup, by hand
+  p.setupBtn = W.Button(left, L.SU_RESTART, false, 18)
+  p.setupBtn:SetPoint("BOTTOMRIGHT", p.act, "TOPRIGHT", 0, 3)
+  p.setupBtn:SetFrameLevel(p.act:GetFrameLevel() + 2)
+  p.setupBtn:SetScript("OnClick", function() if ns.Setup then ns.Setup.Open(true) end end)
 
   local s2 = UI.Section(left, L.SET_RIGHTS); s2:SetPoint("TOPLEFT", p.mkMarker, "BOTTOMLEFT", 0, -16)
   local lr = W.Text(left, 10, "muted"); lr:SetPoint("TOPLEFT", s2, "BOTTOMLEFT", 0, -8); lr:SetText(L.SET_RANK)
@@ -169,6 +174,7 @@ local function refresh(p)
   p.offLink:SetShown(leader and marker ~= nil)
   p.recheck:ClearAllPoints()
   if leader then p.recheck:SetPoint("LEFT", p.mkMarker, "RIGHT", 6, 0) else p.recheck:SetPoint("TOPLEFT", p.act, "BOTTOMLEFT", 0, -6) end
+  p.setupBtn:SetShown(leader and G.RealIsLeader() and not ns.demo)
 
   -- rights
   p.rank:Refresh()

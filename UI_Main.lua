@@ -101,17 +101,17 @@ end
 local function navButton(parent)
   local th = T.Current()
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  b:SetHeight(28)
+  b:SetHeight(25)
   W.Paint(b, { 0, 0, 0, 0 }, { 0, 0, 0, 0 })
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetSize(17, 17); b.icon:SetPoint("LEFT", 9, 0)
-  b.text = W.Text(b, 12, "text")
+  b.text = W.Text(b, 12, "nav")
   b.text:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
   b.badgeBg = CreateFrame("Frame", nil, b, "BackdropTemplate")
   b.badgeBg:SetHeight(16)
   b.badgeBg:SetPoint("RIGHT", -6, 0)
-  W.Paint(b.badgeBg, { th.title[1] * 0.3, th.title[2] * 0.3, th.title[3] * 0.3, 1 }, { th.title[1] * 0.55, th.title[2] * 0.55, th.title[3] * 0.55, 1 })
-  b.badge = W.Text(b.badgeBg, 9, "title")
+  W.Paint(b.badgeBg, { th.htitle[1] * 0.3, th.htitle[2] * 0.3, th.htitle[3] * 0.3, 1 }, { th.htitle[1] * 0.55, th.htitle[2] * 0.55, th.htitle[3] * 0.55, 1 })
+  b.badge = W.Text(b.badgeBg, 9, "htitle")
   b.badge:SetPoint("CENTER", 0, 0)
   b.text:SetPoint("RIGHT", b.badgeBg, "LEFT", -4, 0)
   b.text:SetWordWrap(false)
@@ -122,12 +122,22 @@ local function navButton(parent)
 end
 
 local function groupLabel(parent)
-  local fs = W.Text(parent, 10, "muted")
+  local fs = W.Text(parent, 10, "navMuted")
   return fs
 end
 
+-- 1.0: the menu scrolls above the calendar (fixed 200 px at the bottom)
+local function navArea()
+  if win.navScroll then return win.navScroll.content end
+  local s = W.Scroll(win.side)
+  s:SetPoint("TOPLEFT", 0, 0); s:SetPoint("TOPRIGHT", 0, 0)
+  s:SetPoint("BOTTOM", win.side, "BOTTOM", 0, (ns.Calendar and ns.Calendar.HEIGHT or 200) + 8)
+  win.navScroll = s
+  return s.content
+end
+
 local function buildNav()
-  local side = win.side
+  local side = navArea()
   win.navDirty = false
   win.navBtns = win.navBtns or {}
   win.navHeads = win.navHeads or {}
@@ -158,14 +168,15 @@ local function buildNav()
         b.ownIcon = W.IsOwnIcon(e.icon) or not e.icon
         if b.ownIcon then b.icon:SetTexCoord(0, 1, 0, 1) else b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.icon:SetVertexColor(1, 1, 1) end
         b:Show()
-        y = y - 30
+        y = y - 26
       end
-      y = y - 8
+      y = y - 6
     end
   end
   win.navCount, win.headCount = nb, nh
   -- (0.9: no "Settings" entry at the foot any more – the gear in the header opens them)
-  win.navBottom = y   -- the calendar below the navigation uses the rest
+  win.navBottom = y
+  if win.navScroll then win.navScroll:SetContentHeight(-y + 4) end
 end
 
 ---------------------------------------------------------------------------
@@ -228,8 +239,8 @@ local function buildSettingsNav()
     win.setNav = f
   end
   f.back.text:SetText(ns.L.SET_BACK)
-  f.back.icon:SetVertexColor(th.title[1], th.title[2], th.title[3])
-  f.back.text:SetTextColor(th.title[1], th.title[2], th.title[3])
+  f.back.icon:SetVertexColor(th.htitle[1], th.htitle[2], th.htitle[3])
+  f.back.text:SetTextColor(th.htitle[1], th.htitle[2], th.htitle[3])
   local order, groups = settingsGroups()
   -- does everything fit?
   local need = 40
@@ -279,7 +290,7 @@ local function buildSettingsNav()
         if active then
           b:SetBackdropColor(th.accent[1], th.accent[2], th.accent[3], 1); b.text:SetTextColor(1, 0.95, 0.85)
         else
-          b:SetBackdropColor(0, 0, 0, 0); b.text:SetTextColor(th.text[1], th.text[2], th.text[3])
+          b:SetBackdropColor(0, 0, 0, 0); b.text:SetTextColor(th.nav[1], th.nav[2], th.nav[3])
         end
         b:Show()
         y = y - 26
@@ -351,7 +362,7 @@ local function buildWindow()
   f.crestBtn = crestBtn
   crestBtn:SetScript("OnClick", function() UI.Show("banner") end)
   crestBtn.tip = { ns.L.TAB_BANNER }
-  f.title = W.Text(head, 19, "title")
+  f.title = W.Text(head, 19, "htitle")
   f.title:SetFont("Fonts\\MORPHEUS.TTF", 21, "")
   f.title:SetPoint("TOPLEFT", crestBtn, "TOPRIGHT", 10, -2)
   f.title:SetText("GuildEventManager")
@@ -491,8 +502,8 @@ function UI.ToggleNotices()
     local r = win.noticeRows:Get(i)
     r.n = n
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 40); r:SetPoint("RIGHT", box, "RIGHT", -6, 0)
-    r.group:SetText((n.group or "") .. "  " .. U.Color(T.Hex(th.muted), date("%d.%m. %H:%M", n.at or U.Now())))
-    r.text:SetText(n.text or "")
+    r.group:SetText(ns.Notices.Group(n) .. "  " .. U.Color(T.Hex(th.muted), date("%d.%m. %H:%M", n.at or U.Now())))
+    r.text:SetText(ns.Notices.Text(n))
   end
   local shown = math.min(#list, 8)
   win.noticeRows:HideFrom(shown + 1)
@@ -568,12 +579,13 @@ local function refreshChrome()
   local inSet = cur == "settings"
   if not inSet then win.lastMain = win.current end
   for i, b in ipairs(win.navBtns or {}) do b:SetShown(not inSet and i <= (win.navCount or 0)) end
+  if win.navScroll then win.navScroll:SetShown(not inSet) end
   for i, h in ipairs(win.navHeads or {}) do h:SetShown(not inSet and i <= (win.headCount or 0)) end
   if win.setBtn then
     win.setBtn:SetShown(not inSet)
     win.setBtn.text:SetText(ns.L.TAB_SETTINGS)
-    win.setBtn.text:SetTextColor(th.text[1], th.text[2], th.text[3])
-    win.setBtn.icon:SetVertexColor(th.muted[1], th.muted[2], th.muted[3])
+    win.setBtn.text:SetTextColor(th.nav[1], th.nav[2], th.nav[3])
+    win.setBtn.icon:SetVertexColor(th.navMuted[1], th.navMuted[2], th.navMuted[3])
     win.setBtn.badgeBg:Hide()
   end
   if inSet then buildSettingsNav() elseif win.setNav then win.setNav:Hide() end
@@ -593,8 +605,8 @@ local function refreshChrome()
         if b.ownIcon then b.icon:SetVertexColor(1, 0.95, 0.85) end
       else
         b:SetBackdropColor(0, 0, 0, 0)
-        b.text:SetTextColor(th.text[1], th.text[2], th.text[3])
-        if b.ownIcon then b.icon:SetVertexColor(th.muted[1], th.muted[2], th.muted[3]) end
+        b.text:SetTextColor(th.nav[1], th.nav[2], th.nav[3])
+        if b.ownIcon then b.icon:SetVertexColor(th.navMuted[1], th.navMuted[2], th.navMuted[3]) end
       end
     end
   end

@@ -148,7 +148,7 @@ function C.Send(kind, data, dist, target)
   end
   if (dist == "GUILD" or dist == "OFFICER") and not C.CanSend() then return false end
   data = data or {}
-  -- local test events (/gem testteams) never leave this client
+  -- local test events (/gem debug teams) never leave this client
   if type(data.e) == "table" and data.e.test then return false end
   if data.ev and ns.Events and ns.Events.Get(data.ev) and ns.Events.Get(data.ev).test then return false end
   data._id = data._id or U.NewId()

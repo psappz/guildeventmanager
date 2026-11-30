@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 -- The guild's tabard (background colour, border, emblem and emblem colour),
 -- read from the game. Every member reads his own guild's tabard, nothing is
--- sent. Base for the guild banner. /gem tabard shows a test drawing.
+-- sent. Base for the guild banner. /gem debug tabard shows a test drawing.
 local U = ns.U
 local Tb = {}
 ns.Tabard = Tb

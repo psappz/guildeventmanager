@@ -136,8 +136,8 @@ local function refresh(p)
     local r = p.notRows:Get(i)
     r.n = nn
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 42); r:SetPoint("RIGHT", p.notBox, "RIGHT", -6, 0)
-    r.group:SetText((nn.group or "") .. "  " .. U.Color(T.Hex(th.muted), date("%d.%m. %H:%M", nn.at or U.Now())))
-    r.text:SetText(nn.text or "")
+    r.group:SetText(ns.Notices.Group(nn) .. "  " .. U.Color(T.Hex(th.muted), date("%d.%m. %H:%M", nn.at or U.Now())))
+    r.text:SetText(ns.Notices.Text(nn))
   end
   p.notRows:HideFrom(math.min(#notes, 8) + 1)
   p.notEmpty:SetShown(#notes == 0)

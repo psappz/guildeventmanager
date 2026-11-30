@@ -48,12 +48,32 @@ Name the folder `GuildEventManager_<Name>` so it is sorted next to the core in t
 2. Rename the folder, the `.toc` file and the module id (`local ID = "hunt"`).
 3. Replace event type, strings and logic.
 4. Copy the folder into `Interface/AddOns/` and **restart the game** (new files are not loaded by `/reload`).
-5. `/gem demo` shows the window with sample data; `/gem errors` shows errors of all modules.
+5. `/gem debug demo` shows the window with sample data; `/gem errors` shows errors of all modules.
+
+### Editor support
+
+[`docs/annotations/GuildEventManagerAPI.lua`](annotations/GuildEventManagerAPI.lua) describes the whole API for the **Lua Language Server** (VS Code extension "Lua" by sumneko, also in other editors): completion for every `API.` function with its parameters and notes, the callback names for `API.On`, and the fields of events and sign-ups.
+
+Copy the file anywhere outside your addon folder (it must not be loaded by the game) and add that folder to the language server, e.g. in `.vscode/settings.json`:
+
+```json
+{ "Lua.workspace.library": ["../GuildEventManager-annotations"], "Lua.runtime.version": "Lua 5.1" }
+```
+
+The file is generated from `API.lua` (`python3 tools/annotations/gen.py`), so it always matches the core it comes with.
 
 ### Publishing
 
 - Own GitHub repository with a `.pkgmeta` (`package-as: GuildEventManager_MyModule`).
-- Own CurseForge project. Under *Relations* add **GuildEventManager** as *Required Dependency*, so the CurseForge app installs the core with it.
+- Own CurseForge project. Declare the core in the `.pkgmeta`, so the CurseForge app installs it with your module:
+
+  ```yaml
+  required-dependencies:
+    - guildeventmanager
+  ```
+
+  (Setting it by hand under *Relations* works too, but not while either project is unlisted: unlisted projects cannot be found there.)
+- Add `## X-Curse-Project-ID: <id>` to the `.toc`.
 - Tell us about your module (issue in this repository) and we add it to the list at the end.
 
 ---
@@ -84,7 +104,7 @@ Name the folder `GuildEventManager_<Name>` so it is sorted next to the core in t
 
 ## 3. API reference
 
-`GuildEventManagerAPI` (short: `API`). `API.version` is `7`. New functions raise the version; existing functions keep their behaviour. Declare the lowest version that has everything you use (see [section 6](#6-api-changes)), e.g. `requires = { api = 1 }` keeps your module working with older cores.
+`GuildEventManagerAPI` (short: `API`). `API.version` is `8`. New functions raise the version; existing functions keep their behaviour. Declare the lowest version that has everything you use (see [section 6](#6-api-changes)), e.g. `requires = { api = 1 }` keeps your module working with older cores.
 
 ### API 7 (GuildEventManager 0.9) – what is new for modules
 
@@ -228,7 +248,7 @@ Guild event managers can change threshold, points, name, honor name and duration
 | `API.PlayerKey()`, `API.DisplayName(key)`, `API.Members()` | |
 | `API.GuildName()`, `API.Faction()` (`"horde"`/`"alliance"`), `API.Word(key)`, `API.Theme()` | |
 | `API.SeasonStart()`, `API.SeasonEnd()`, `API.Now()` | server time |
-| `API.IsDemo()` | demo mode is running (`/gem demo`) |
+| `API.IsDemo()` | demo mode is running (`/gem debug demo`) |
 
 ### Rules (guild-wide settings)
 
@@ -265,6 +285,21 @@ Guild event managers can change threshold, points, name, honor name and duration
 | `ACHIEVEMENT_EARNED` | `def, time` (own character) |
 | `ACTIVATED`, `PROFILE_CHANGED` | |
 | `WINDOW_OPENED` | the player opens the GuildEventManager window (not on tab changes). API 4 |
+| `SIGNUP_CHANGED` | `event, key, signup` – own or received sign-up |
+| `EVENT_INVITED` | `event, keys` – the leader invited members (`API.InviteAll`) |
+| `EVENT_RESULTS` | `event, result` – results of a finished event arrived from the guild |
+| `CONTEST_SCORE` | `event, key` – a score changed (own or received) |
+| `CONTEST_END` | `event, standings` – counting ended (target reached, time up or ended by the leader); `standings` as `API.Standings(e)` |
+| `CONTEST_REPORT` | `event, byKey` – a member reported the end of a contest (report end) |
+| `CONTEST_RESUME` | `event` – a reported end was taken back, counting goes on |
+| `TEAMS_CHANGED` | `event` |
+| `PERSONS_CHANGED` | main and twinks of a person changed |
+| `GUILD_ACHIEVEMENT_EARNED` | `def, tier, time` |
+| `POINTS_REQUEST` | `request` – a point entry above the cap waits for the guild master |
+| `ROSTER_READ` | the guild roster was read (`API.MemberInfo` is fresh). Fires often: keep the handler light |
+| `NOTICE` | `notice` – a new notice behind the bell |
+| `MODULE_NEW`, `NEWER_VERSION`, `INTEREST_CHANGED` | `id` (`, version` / `, on`) – module catalogue of the guild |
+| `DEMO_START`, `DEMO_STOP` | demo mode for screenshots, see *Demo mode* below. API 8 |
 
 ### Guild messages
 
@@ -285,18 +320,50 @@ Only in an activated guild, throttled, split when long, dropped from senders out
 | `API.AddHelp(id, fn)` | help text for a view or a side bar entry, shown under the "?" in the header: `fn()` returns `title, text`. A view without its own text uses its entry's. 0.8.0 |
 | `API.AddNotice({ key, group, text, view = "tabId" or ev = eventId or open = fn })`, `API.RemoveNotice(key)` | a notice behind the bell (one per `key`, kept 7 days). API 5 |
 | `API.AddLedgerFormat(id, { label = fn, match = fn(entry), text = fn(entry) })` | how your entries read in the honor book and which module tag they get. API 5 |
-| `API.AddProbe(id, fn)` | a check for `/gem probe`: `fn()` returns `{ { label, value }, ... }` – use it for client functions you are not sure about. API 5 |
+| `API.AddProbe(id, fn)` | a check for `/gem debug probe`: `fn()` returns `{ { label, value }, ... }` – use it for client functions you are not sure about. API 5 |
 | `API.Open(tab)`, `API.Refresh()` | |
 | `API.Widgets` | themed widgets: `Box, Text, Button, Edit, Check, Dropdown, Scroll, Pool, Bar, Dialog, OpenMenu` (see `Widgets.lua`) |
 | `API.Section(parent, text)`, `API.Pill(parent)` | heading with line, small label |
 | `API.ShowPlaque(name, sub, points, icon)` | achievement plaque |
 | `API.AddCommand(cmd, fn)` | `/gem <cmd> <args>` |
-| `API.AddExport(id, fn)` | own section in the support export (`/gem export`): `fn(full)` returns a list of text lines. Players copy the export and send it to their guild master; list what helps to find a problem (your counters, settings, last errors), never anything private. API 3 |
+| `API.AddDebugCommand(cmd, fn)` | `/gem debug <cmd> <args>` – test and diagnosis commands; players never see them. Keep `API.AddCommand` for what players use. API 8 |
+| `API.AddExport(id, fn)` | own section in the support export (`/gem errors export`): `fn(full)` returns a list of text lines. Players copy the export and send it to their guild master; list what helps to find a problem (your counters, settings, last errors), never anything private. API 3 |
 | `API.Print(msg)` | chat line with the addon prefix |
 
 ### Helpers
 
 `API.Schedule(name, delay, fn)`, `API.SafeCall(where, fn, ...)`, `API.Now()`.
+
+### Demo mode (API 8)
+
+`/gem debug demo` fills the window with a sample guild for screenshots: nothing is sent, nothing is saved, everything is gone after `/gem debug demo off` or `/reload`. Core data (roster, events, ledger, profile) is swapped by the core. **Your module's own data is not** – fill it yourself, in memory only:
+
+```lua
+local demo
+local function Data()
+  if demo and API.IsDemo() then return demo end     -- sample data while the demo runs
+  return realData()
+end
+
+API.On("DEMO_START", function(info)
+  -- info = { me, members = { key, ... }, roster = { [key] = { name, class, level, rankIndex } },
+  --          store = { events = {}, ledger = {} }, now, lang }
+  demo = { ... }                                     -- build from info.members
+  info.store.events.myDemo = { id = "myDemo", type = "my_type", name = "...", status = "running",
+    start = info.now - 600, signups = {}, scores = {} }   -- an event of your type, if you have one
+end)
+API.On("DEMO_STOP", function() demo = nil end)
+```
+
+Never write demo data into `API.Storage` / `API.CharStorage`, and never send in the demo (`API.CanSend()` is false anyway).
+
+### Horde and Alliance look
+
+The window comes in two looks: **Horde** (dark panels, light text) and **Alliance** (parchment, dark text). A player can borrow the other look (`/gem debug alliance`, back with `/gem debug look off`); `API.Faction()` returns the look, not the character's faction – use `UnitFactionGroup("player")` for game logic.
+
+- Create texts with `API.Widgets.Text(parent, size, color)` and use theme colour names (`"text"`, `"muted"`, `"title"`, `"good"`, `"hot"`) or `API.Theme()` – never fixed light colours like `{ 1, 1, 1 }`.
+- On parchment the core darkens texts that are too light (class colours, `|cff…` codes, gold numbers) – but only for font strings made with `API.Widgets.Text` (or passed through `API.Widgets.Readable(fontString)`). Dark cards (header, menu, buttons, pills) keep their colours.
+- Test both: `/gem debug alliance`, look at every page of your module, `/gem debug look off`.
 
 ---
 
@@ -335,7 +402,8 @@ Built-in honor rules (`PvP.GetRules()`): `kill, perVictim, dailyCap, debt, debtD
 - Members without your module: the guild still works, your event types show "module not installed".
 - Not activated guild: nothing is sent (`/gem debug` shows the message log).
 - Combat, battlegrounds, dungeons: no blocked-addon dialogs.
-- Both factions: `/reload`, then `/gem demo alliance` before opening the window.
+- Both looks: `/gem debug alliance`, check every page, `/gem debug look off` (see *Horde and Alliance look*).
+- Demo: `/gem debug demo` – your pages show sample data (see *Demo mode*), `/gem debug demo off`.
 - `enUS` and your own language (switch the addon language in Settings → Personal, then `/reload`).
 - Many messages at once (e.g. 20 members logging in): nothing gets lost (`/gem debug`).
 
@@ -350,6 +418,14 @@ Every change to `GuildEventManagerAPI` and `GuildEventManagerAPI.PvP`, newest fi
 - Something that has to go is marked **deprecated** here first and keeps working for at least one more minor release of the core (e.g. 1.1 → removed in 1.2 at the earliest).
 - Ledger entries, achievement ids and message kinds of a released module are never reused with another meaning: old entries in the guild ledger stay readable.
 - Before 1.0 (0.x betas) the same rules apply as far as possible; breaking changes, if unavoidable, are listed here with a migration note.
+
+### API 8 · PvP API 4 – 1.0.0
+
+- **Demo mode for modules:** callbacks `DEMO_START (info)` and `DEMO_STOP`, `API.IsDemo()`. See *Demo mode* in section 3.
+- **Alliance look on parchment:** theme colours `htitle`, `nav`, `navMuted` (texts on the dark header and menu); `title` is dark on the Alliance parchment now. `API.Widgets.Readable(fs)` and `API.Widgets.Darken(r, g, b)`. `API.Faction()` follows a borrowed look (`/gem debug alliance`). See *Horde and Alliance look*.
+- **Commands:** `API.AddDebugCommand(cmd, fn)` for test and diagnosis commands (`/gem debug <cmd>`). The core moved its own: `/gem debug probe|export|demo|status|sync|plaque|teams|alliance|look|...`; `/gem errors`, `/gem errors export`, `/gem errors clear` for players. Old names answer with a hint.
+- **Callbacks documented** (they existed before): contests, sign-ups, invitations, results, notices, module catalogue, `ROSTER_READ`.
+- **Level deeds** (core): members with GEM report the level 60 of members without it from the guild roster (ledger entries `why = "ding60"` with `seen = 1`); receivers check the roster.
 
 ### API 7 · PvP API 4 – 0.9.0
 
@@ -399,7 +475,7 @@ Core (`api = 4`), ledger:
 ### API 3 · PvP API 3 – GuildEventManager 0.6.0
 
 Core (`api = 3`):
-- `API.AddExport(id, fn)`: own section in the support export `/gem export`.
+- `API.AddExport(id, fn)`: own section in the support export `/gem errors export`.
 - Event types: `gmin`/`gmax` defaults are used by the new event editor; `icon` and `descKey` appear on the type tiles.
 
 PvP (`pvp = 3`):

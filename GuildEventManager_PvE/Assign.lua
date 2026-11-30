@@ -1,7 +1,7 @@
 local ADDON, R = ...
 -- Raid assignments: blessings and auras of the paladins, totems of the
 -- shamans, curse and bane of the warlocks, fear ward of the priests.
--- The data follows what WoW Forever offers (checked with /gem probe, 17.11.2026):
+-- The data follows what WoW Forever offers (checked with /gem debug probe, 17.11.2026):
 -- no Salvation, no Blessing of Light, no Curse of Shadow; banes are their own
 -- kind next to curses. Names come from the game (spell IDs) in the client
 -- language; where Forever gave a spell a new ID, the addon's own text is used.

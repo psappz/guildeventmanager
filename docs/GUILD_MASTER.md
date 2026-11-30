@@ -61,7 +61,7 @@ Remove the code from the guild information. The addon then stops sending for the
 | What you see | What to do |
 |---|---|
 | "Not activated yet" although the code is there | Is it in the **guild information** (not the message of the day) and saved? Then **Check again** or `/reload`. |
-| A member sees nothing | Does he have the addon (all three folders)? `/reload`. `/gem status` shows whether it is active for him. |
+| A member sees nothing | Does he have the addon (all three folders)? `/reload`. `/gem debug status` shows whether it is active for him. |
 | The settings show no code button | Only the guild master can create the code. |
 | Anything else | `/gem errors` shows recorded errors; please report them on GitHub (link "Source" on CurseForge). |
 
@@ -129,6 +129,6 @@ Die Kennung aus der Gildeninformation entfernen. Dann sendet das Addon für die 
 | Was du siehst | Was zu tun ist |
 |---|---|
 | „Noch nicht aktiviert“, obwohl die Kennung drinsteht | Steht sie in der **Gildeninformation** (nicht in der Nachricht des Tages) und ist gespeichert? Dann **Erneut prüfen** oder `/reload`. |
-| Ein Mitglied sieht nichts | Hat es das Addon (alle drei Ordner)? `/reload`. `/gem status` zeigt, ob es bei ihm aktiv ist. |
+| Ein Mitglied sieht nichts | Hat es das Addon (alle drei Ordner)? `/reload`. `/gem debug status` zeigt, ob es bei ihm aktiv ist. |
 | In den Einstellungen fehlt der Knopf für die Kennung | Nur der Gildenmeister kann die Kennung erzeugen. |
 | Etwas anderes | `/gem errors` zeigt aufgezeichnete Fehler; bitte auf GitHub melden (Link „Source“ auf CurseForge). |

@@ -5,8 +5,9 @@ local ADDON, ns = ...
 -- * Automatic: all characters of one WoW account share the SavedVariables, so
 --   GEM knows them as soon as each has been logged in once. The player picks
 --   the main and the visibility on the settings page.
--- * By hand: managers can link twinks of members without the addon
---   ("set by the leadership"). What a player sets for himself wins.
+-- * By hand: the leadership links twinks and decides who is the main
+--   ("set by the leadership"). This wins over what a player sets himself;
+--   a player whose characters the leadership has linked cannot change it.
 -- * Visibility per player: "guild" (default), "lead" (only managers see the
 --   link; sent by whisper to managers, between managers over the officer
 --   channel) or "off" (nothing is shared, only this client links).
@@ -75,10 +76,6 @@ local function build()
     for alt in pairs(alts or {}) do if alt ~= main then index[alt] = main end end
   end
   if s then
-    local lead = {}
-    for m, p in pairs(s.personsLead) do lead[#lead + 1] = { m, p } end
-    table.sort(lead, function(a, b) return (a[2].v or 0) < (b[2].v or 0) end)
-    for _, x in ipairs(lead) do apply(x[1], x[2].alts) end
     local own = {}
     for m, p in pairs(s.persons) do own[#own + 1] = { m, p } end
     table.sort(own, function(a, b) return (a[2].v or 0) < (b[2].v or 0) end)
@@ -96,6 +93,17 @@ local function build()
   if a and a.main then
     index[a.main] = nil
     for k, v in pairs(a.chars) do if v and k ~= a.main then index[k] = a.main end end
+  end
+  -- the leadership decides: its links come last and win (also on the
+  -- player's own client)
+  if s then
+    local lead = {}
+    for m, p in pairs(s.personsLead) do lead[#lead + 1] = { m, p } end
+    table.sort(lead, function(a, b) return (a[2].v or 0) < (b[2].v or 0) end)
+    for _, x in ipairs(lead) do
+      index[x[1]] = nil
+      apply(x[1], x[2].alts)
+    end
   end
   -- no chains: one step is enough, loops are cut
   for alt, m in pairs(index) do
@@ -129,11 +137,32 @@ function P.Alts(key)
   return t
 end
 
+-- The main the leadership set for a character (as main or twink), or nil
+function P.LeadMain(key)
+  local s = guildStore()
+  if not s or not key then return nil end
+  if s.personsLead[key] and next(s.personsLead[key].alts or {}) then return key end
+  for m, p in pairs(s.personsLead) do if p.alts and p.alts[key] then return m end end
+  return nil
+end
+
+-- Has the leadership linked one of this account's characters?
+function P.LeadFixed()
+  local a = P.Account()
+  if not a then return nil end
+  for k in pairs(a.chars) do
+    local m = P.LeadMain(k)
+    if m then return m end
+  end
+  return nil
+end
+
 -- Where a link comes from: "self", "lead" or nil
 function P.Source(key)
   local main = P.MainOf(key)
   local alts = P.Alts(main)
   if #alts == 0 then return nil end
+  if P.LeadMain(main) then return "lead" end
   local a = P.Account()
   if a and a.main == main then return "self" end
   local s = guildStore()
@@ -218,6 +247,7 @@ end
 function P.SetMain(key)
   local a = P.Account()
   if not a or a.chars[key] == nil then return false end
+  if P.LeadFixed() then U.Print(ns.L.PS_LEAD_FIXED); return false end
   a.main = key
   a.chars[key] = a.chars[key] or U.Now()
   changed()
@@ -227,6 +257,7 @@ end
 function P.SetLinked(key, on)
   local a = P.Account()
   if not a or a.chars[key] == nil or key == a.main then return false end
+  if P.LeadFixed() then U.Print(ns.L.PS_LEAD_FIXED); return false end
   a.chars[key] = on and U.Now() or false
   changed()
   return true
@@ -385,19 +416,36 @@ function P.Assign(alt, main)
   if not G.IsLead() or not alt or alt == main then return false end
   local s = guildStore()
   if not s then return false end
-  -- take the twink out of every other manager link
+  local touched = {}
+  -- take the twink out of every other leadership link
   for m, p in pairs(s.personsLead) do
-    if p.alts then p.alts[alt] = nil end
-    if m ~= main and not next(p.alts or {}) then s.personsLead[m] = nil end
+    if p.alts and p.alts[alt] then p.alts[alt] = nil; touched[m] = true end
   end
   if main then
+    -- the main is nobody's twink
+    for m, p in pairs(s.personsLead) do
+      if p.alts and p.alts[main] then p.alts[main] = nil; touched[m] = true end
+    end
     local p = s.personsLead[main] or { alts = {} }
+    -- was the twink a main himself? his twinks move along
+    local old = s.personsLead[alt]
+    if old and old.alts then
+      for k in pairs(old.alts) do if k ~= main then p.alts[k] = true end end
+      old.alts = {}; touched[alt] = true
+    end
     p.alts[alt] = true
-    p.v, p.by = U.Now(), G.MyKey()
+    p.by = G.MyKey()
     s.personsLead[main] = p
-    C.Send("PERSL", { m = main, a = listOf(p.alts), v = p.v })
+    touched[main] = true
   end
-  if not main then C.Send("PERSL", { u = alt, v = U.Now() }) end
+  local now = U.Now()
+  for m in pairs(touched) do
+    local p = s.personsLead[m]
+    if p then p.v = now end
+    C.Send("PERSL", { m = m, a = listOf(p and p.alts), v = now })
+    if p and not next(p.alts or {}) then s.personsLead[m] = nil end
+  end
+  if not main then C.Send("PERSL", { u = alt, v = now }) end
   P.Dirty()
   ns.Fire("PERSONS_CHANGED")
   if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
@@ -462,10 +510,14 @@ C.On("PERSL", function(data, from)
     if cur and (cur.v or 0) > v then return end
     local alts = setOf(data.a)
     for m, p in pairs(s.personsLead) do
-      if m ~= data.m and p.alts then for k in pairs(alts) do p.alts[k] = nil end end
+      if m ~= data.m and p.alts then
+        for k in pairs(alts) do p.alts[k] = nil end
+        if next(alts) then p.alts[data.m] = nil end   -- the main is nobody's twink
+      end
       if m ~= data.m and not next(p.alts or {}) then s.personsLead[m] = nil end
     end
-    s.personsLead[data.m] = { alts = alts, v = v, by = from }
+    if next(alts) then s.personsLead[data.m] = { alts = alts, v = v, by = from }
+    else s.personsLead[data.m] = nil end
   end
   P.Dirty()
   ns.Fire("PERSONS_CHANGED")

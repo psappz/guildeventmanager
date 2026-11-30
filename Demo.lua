@@ -1,8 +1,8 @@
 local ADDON, ns = ...
--- Demo mode for screenshots: /gem demo [alliance]
+-- Demo mode for screenshots: /gem debug demo [alliance]
 -- Fills the window with sample data for the guild "Neocortex" and invented
 -- member names. Nothing is sent, nothing is saved: all demo data lives in
--- memory only and is gone after /gem demo off or /reload. While the demo
+-- memory only and is gone after /gem debug demo off or /reload. While the demo
 -- runs, incoming guild messages are ignored.
 local U, G, T = ns.U, ns.Guild, ns.Theme
 local D = {}
@@ -15,6 +15,10 @@ local MEMBERS = {
   { "Ishara", 3 }, { "Gorrum", 3 }, { "Velith", 3 }, { "Nazgrul", 3 }, { "Shaari", 3 }, { "Torvak", 4 },
   { "Mirela", 4 }, { "Ruk'tar", 4 }, { "Fenlira", 4 }, { "Ogrash", 4 }, { "Senjin", 4 }, { "Kael'ris", 4 },
 }
+-- classes of the sample members (same order as MEMBERS); Horde has shamans,
+-- the Alliance look of the demo shows the same names with paladins
+local CLASSES = { "WARRIOR", "WARRIOR", "WARRIOR", "PRIEST", "SHAMAN", "MAGE", "HUNTER", "ROGUE", "WARLOCK", "DRUID",
+  "PRIEST", "WARRIOR", "MAGE", "SHAMAN", "ROGUE", "HUNTER", "PRIEST", "WARLOCK" }
 local ENEMIES = { "Aldric", "Elowen", "Brannick", "Seraphine", "Torin", "Maelis", "Gerrit", "Lyanna", "Corwin", "Isolde",
   "Dorian", "Brynja", "Aeron", "Tamsin", "Halvard" }
 
@@ -85,8 +89,10 @@ local function build()
   -- roster
   local roster, ranks = {}, {}
   for i = 0, 4 do ranks[i] = tx.ranks[i] end
-  for _, m in ipairs(MEMBERS) do
-    roster[key(m[1])] = { name = m[1], rankName = tx.ranks[m[2]], rankIndex = m[2], level = 60, online = rnd() < 0.6 }
+  for i, m in ipairs(MEMBERS) do
+    local cls = CLASSES[i] or "WARRIOR"
+    if cls == "SHAMAN" and T.Faction() == "alliance" then cls = "PALADIN" end
+    roster[key(m[1])] = { name = m[1], rankName = tx.ranks[m[2]], rankIndex = m[2], level = 60, online = rnd() < 0.6, class = cls }
   end
   local me = key(MEMBERS[1][1])
 
@@ -221,6 +227,34 @@ local function build()
     { id = id(), name = "Halvard", t = now - 4 * DAY, zone = tx.zones[2], state = "open" },
   }, kills = { day = date("%Y-%m-%d", now), honor = 27, victims = {} }, hk = { ow = 412, bg = 1380, sow = 96, sbg = 214, season = ns.Points.SeasonStart() } }
 
+  -- deeds (0.9): first / second / third of a class at 60, gold, softcore
+  local function ding(name, daysAgo)
+    local k = key(name)
+    entry(k, "deed", 0, "ding60", now - daysAgo * DAY, { flag = roster[k] and roster[k].class })
+  end
+  ding("Durgash", 45); ding("Krazja", 31); ding("Morvok", 12)          -- warriors: 1st, 2nd, 3rd
+ ding("Telanis", 35); ding("Zul'kara", 33); ding("Brakkar", 30); ding("Ishara", 29)
+  ding("Velith", 27); ding("Nazgrul", 25); ding("Shaari", 20); ding("Gorrum", 22)
+  entry(me, "deed", 0, "gbank", now - 9 * DAY, { n = 120 })
+  entry(key("Telanis"), "deed", 0, "gbank", now - 4 * DAY, { n = 15 })
+  entry(me, "deed", 0, "death", now - 37 * DAY)
+  entry(key("Ishara"), "deed", 0, "death", now - 2 * DAY)
+
+  -- org chart (0.9): guild master, officers, raid lead, class leads
+  local nodes, nid = {}, 0
+  local function node(kind, who, parent, cls)
+    nid = nid + 1
+    nodes[#nodes + 1] = { id = "o" .. nid, kind = kind, who = who and key(who) or nil, parent = parent, cls = cls }
+    return "o" .. nid
+  end
+  local gm = node("gm", "Durgash")
+  local o1 = node("off", "Krazja", gm); local o2 = node("off", "Morvok", gm)
+  local rl = node("raid", "Telanis", o1)
+  node("cls", "Brakkar", rl, { "MAGE" }); node("cls", "Ishara", rl, { "HUNTER" }); node("cls", "Velith", rl, { "ROGUE" })
+  node("cls", "Zul'kara", rl, { T.Faction() == "alliance" and "PALADIN" or "SHAMAN" })
+  node("member", "Gorrum", o2)
+  profile.org = { nodes = nodes }
+
   return { roster = roster, ranks = ranks, me = me, store = store, char = char, tx = tx }
 end
 
@@ -253,6 +287,24 @@ function D.Start(faction, preview)
     P.drums.d2 = { id = "d2", lvl = "rally", map = 1417, x = 0.46, y = 0.38, zone = tx.zones[2], sub = tx.sub[2],
       by = G.Key("Morvok"), ts = now - 420, arrivals = 5, arrived = true }
   end
+  -- bounties of the PvP module (WANTED posters)
+  if P and P.bounties then
+    D.savedBounties = P.bounties
+    P.bounties = {}
+    local now = U.Now()
+    local ally = T.Faction() == "alliance"
+    local list = ally and {
+      { "Grolmash", 150, "Orc", 2, "WARRIOR", 60, 1, "Krazja" }, { "Zanjira", 80, "Troll", 3, "PRIEST", 58, 2, "Morvok" },
+      { "Mortheus", 40, "Scourge", 2, "WARLOCK", 60, 3, nil } } or {
+      { "Aldric", 150, "Human", 2, "PALADIN", 60, 1, "Krazja" }, { "Elowen", 80, "NightElf", 3, "DRUID", 58, 2, "Morvok" },
+      { "Brannick", 40, "Dwarf", 2, "HUNTER", 60, 3, nil } }
+    for j, b in ipairs(list) do
+      local id = "b" .. j
+      P.bounties[id] = { id = id, by = data.me, target = b[1], tk = P.BountyKey and P.BountyKey(b[1]) or b[1]:lower(), amt = b[2],
+        ts = now - b[7] * 3600, state = "open", adds = b[8] and { [G.Key(b[8])] = 20 } or {}, gb = (j == 1) and 1 or nil,
+        i = { rf = b[3], r = b[3], sx = b[4], cf = b[5], cl = b[5], lv = b[6], z = data.tx.zones[j], st = now - b[7] * 1800 } }
+    end
+  end
   -- duels of honor and oaths of the PvP module
   if P and P.maks then
     D.savedHonor = { P.maks, P.oaths }
@@ -267,6 +319,11 @@ function D.Start(faction, preview)
       o2 = { id = "o2", by = k("Morvok"), text = tx.oaths[3], lvl = 2, ts = now - 86400, state = "open", wit = {} },
     }
   end
+  -- modules add their own sample data (API 7: API.On("DEMO_START", fn(info)))
+  local members = {}
+  for _, m in ipairs(MEMBERS) do members[#members + 1] = G.Key(m[1]) end
+  ns.Fire("DEMO_START", { me = data.me, members = members, store = data.store, roster = data.roster, now = U.Now(), lang = lang() })
+  ns.Achievements.Dirty()
   if preview then return end
   U.Print(ns.L.DEMO_ON)
   if ns.UI then ns.UI.Show("pvp") end
@@ -280,9 +337,11 @@ function D.Stop(quiet)
   G.rankNames = D.saved.ranks
   T.forced = D.saved.faction
   ns.demoStore, ns.demoChar, G.demoMe = nil, nil, nil
+  ns.Fire("DEMO_STOP")
   local P = GuildEventManagerAPI.pvp
   if P and D.savedDrums then P.drums = D.savedDrums end
   if P and D.savedHonor then P.maks, P.oaths = D.savedHonor[1], D.savedHonor[2]; D.savedHonor = nil end
+  if P and D.savedBounties then P.bounties = D.savedBounties; D.savedBounties = nil end
   ns.Achievements.Dirty()
   G.RequestRoster()
   if not quiet then U.Print(ns.L.DEMO_OFF) end

@@ -304,7 +304,7 @@ function P.NewPoster(parent)
       local ok = pcall(self.model.SetUnit, self.model, unit)
       if ok then
         -- a bit less zoom and the model a little lower, so the head is in the frame
-        -- (tune: /gem wanted live <zoom> <down>)
+        -- (tune: /gem debug wanted live <zoom> <down>)
         local ws = P.WantedSettings()
         if self.model.SetPortraitZoom then pcall(self.model.SetPortraitZoom, self.model, ws.liveZoom or 0.9) end
         if self.model.SetPosition then pcall(self.model.SetPosition, self.model, 0, 0, -(ws.liveDown or 0.05)) end
@@ -697,8 +697,8 @@ local function openTuner()
   tuner.apply()
 end
 
--- /gem wanted live: the tuner; /gem wanted live <zoom> <down>: set the values directly
--- /gem wanted: show a test poster
+-- /gem debug wanted live: the tuner; /gem debug wanted live <zoom> <down>: set the values directly
+-- /gem debug wanted: show a test poster
 core.SlashExt.wanted = function(rest)
   local a, b, c = tostring(rest or ""):match("^%s*(%S*)%s*(%S*)%s*(%S*)")
   local ws = P.WantedSettings()
