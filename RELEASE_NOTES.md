@@ -17,7 +17,6 @@
 - **Most Wanted:** officers and the guild master can put an enemy on the Most Wanted list (tick "Most Wanted" when setting a bounty). The guild pays the reward for **every** kill, the bounty never expires and stays up after it was collected; the poster shows a Most Wanted band and how often he was killed. Between two payouts lies the pause of the bounty rules (default 6 h). Officers can take him off the list.
 - **Smoother poster carousel:** the posters glide without rebuilding the whole window, two posters glide too, and the live model of an enemy in sight no longer resets every second.
 - `/gem debug perf` shows how often the expensive parts ran and how long they took (`/gem debug perf reset` starts again) – please add it to reports about stutter.
-
 - **Ranks decide main and twink:** a character in a twink rank is never shown as the main of a character in a normal rank – a player's own setting is turned round. Links set by the leadership still win.
 - **Org chart:** a character in a twink rank no longer appears as a person of its own in the leadership council, even before anybody linked it.
 
