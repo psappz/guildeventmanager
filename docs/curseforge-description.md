@@ -4,6 +4,8 @@
 
 No website, no Discord bot, no server: everything happens inside the game, for Horde and Alliance.
 
+![The guild overview](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_event_manager_main_overview.png)
+
 ---
 
 ## What is it?
@@ -13,6 +15,10 @@ Most of what we do in WoW, we do alone: levelling, fishing, gathering gold, figh
 - You earn **guild points (GP)** for taking part, organising and winning – and for your own deeds, like reaching level 60 or bringing gold to the guild bank.
 - Rankings show who did the most this season. The **guild banner** grows with what the whole guild achieved.
 - **Guild achievements** in bronze, silver, gold and legendary are unlocked together – every step puts a trophy on the guild's trophy wall.
+
+![Guild achievements](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_achievements.png)
+
+![The guild banner](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_banner.png)
 
 ---
 
@@ -26,13 +32,21 @@ On PvP realms, guilds coordinate their open-world PvP with GuildEventManager.
 - **War drum / storm bell:** call the guild to your position with one click – everyone gets a waypoint.
 - **Duels of honour and oaths** with witnesses, a PvP season with a podium and kill statistics.
 
+![PvP overview: war drum, blood debts, honor roll](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_pvp.png)
+
+![WANTED posters](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/gem_wanted_posters.png)
+
 ---
 
 ## Every holiday becomes a contest among friends
 
 Winter Veil, Lunar Festival, Love is in the Air: GuildEventManager turns each seasonal holiday into a competition with your own guild. Hand out gifts, play Secret Santa, fight snowball battles and duels, hunt the Greench – with live standings and points for the winners. *(Holidays module)*
 
+![Holidays module](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/gem_module_wow_holidays.png)
+
 The same goes for the **Sunday fishing tournament**: your guild runs its own ranking alongside the official one. *(Fishing module)*
+
+![Fishing module](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/gem_fishing_module.png)
 
 ---
 
@@ -43,6 +57,12 @@ The same goes for the **Sunday fishing tournament**: your guild runs its own ran
 - **Contests:** live standings for everyone, teams up to 40, the event leader as referee – and when it ends, everyone sees the result at once.
 - **Measure performance:** who took part, who led, who won – everything lands in the guild's honour book and in the rankings.
 
+![Creating an event](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/create_new_event.png)
+
+![Raid night](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/Raid_Event_Manager.png)
+
+![The honour book](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/honour_book.png)
+
 ---
 
 ## Keep your guild organised
@@ -50,6 +70,10 @@ The same goes for the **Sunday fishing tournament**: your guild runs its own ran
 - Members list with **mains and twinks** – the leadership and the guild ranks decide who is who.
 - **Organisation chart** with functions such as raid lead, class leads, guild bank.
 - **Rank care:** GuildEventManager suggests ranks for twinks and inactive members – you click them through in Blizzard's guild window.
+
+![Members with mains, twinks and functions](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/member_management_enhanced_roles.png)
+
+![Organisation chart](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/create_and_show_guild_organigram.png)
 
 ---
 
@@ -72,6 +96,8 @@ All modules come with the one download. The guild master switches on the ones hi
 <p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/management.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Management</strong> – member files for the leadership, activity of the last four weeks, promotion suggestions.</p>
 <p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/marketplace.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Marketplace</strong> – "Who can make it?" with materials, gaps of the guild, guild stock from guild bank and bank characters.</p>
 
+![Marketplace: who can make it?](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/Search_Recipes_across_guild.png)
+
 ## Build your own module
 
 Your guild has its own traditions? **Write a module for them.** The modules above use only the public API – the same one your module gets: event types, contests with live standings, GP and achievements, your own page and settings, messages to the guild.
@@ -86,6 +112,7 @@ Your guild has its own traditions? **Write a module for them.** The modules abov
 - **Most Wanted** – bounties that never expire and pay for every kill
 - **Faster:** less stutter from guild achievements, PvP evenings and the poster carousel
 - **Ranks decide** about main and twink when the leadership has not linked them
+- **Smoother window:** menu badges, contest messages and the Marketplace do less work – contest scores no longer wait behind a long sync
 
 ---
 
