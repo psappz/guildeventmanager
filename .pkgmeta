@@ -3,6 +3,10 @@ package-as: GuildEventManager
 move-folders:
   GuildEventManager/GuildEventManager_PvP: GuildEventManager_PvP
   GuildEventManager/GuildEventManager_PvE: GuildEventManager_PvE
+  GuildEventManager/GuildEventManager_Fishing: GuildEventManager_Fishing
+  GuildEventManager/GuildEventManager_Holidays: GuildEventManager_Holidays
+  GuildEventManager/GuildEventManager_Management: GuildEventManager_Management
+  GuildEventManager/GuildEventManager_Marketplace: GuildEventManager_Marketplace
 
 manual-changelog:
   filename: RELEASE_NOTES.md
