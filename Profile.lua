@@ -76,7 +76,14 @@ function P.Update(fn)
   local p = P.Get()
   local oldRank, oldHigher, oldRaid = p.managerRank, p.managerHigher, p.raidRank
   local oldAreas = U.Copy(p.areas or {})
+  local bundled = ns.Bundled and ns.Bundled.State(p)
+  local oldModsOn, oldMods = U.Copy(p.modsOn), U.Copy(p.mods or {})
   fn(p)
+  -- 1.1.1: which bundled modules are on: guild master only (also through the catalogue)
+  if not G.IsLeader() and bundled and ns.Bundled.State(p) ~= bundled then
+    p.modsOn = oldModsOn
+    for _, m in ipairs(ns.Bundled.LIST) do p.mods = p.mods or {}; p.mods[m.id] = oldMods[m.id] end
+  end
   -- module areas (0.9): guild master only
   if not G.IsLeader() and ns.Catalog and not ns.Catalog.SameAreas(oldAreas, p.areas) then
     p.areas = oldAreas
@@ -134,6 +141,8 @@ C.On("PROF", function(data, from)
   if G.RankOf(from) ~= 0 and (new.managerRank ~= old.managerRank or new.managerHigher ~= old.managerHigher or new.raidRank ~= old.raidRank
     or (new.managerCap or 100) ~= (old.managerCap or 100)) then return end
   if G.RankOf(from) ~= 0 and ns.Catalog and not ns.Catalog.SameAreas(new.areas, old.areas) then return end
+  -- 1.1.1: which bundled modules are on: guild master only
+  if G.RankOf(from) ~= 0 and ns.Bundled and ns.Bundled.State(new) ~= ns.Bundled.State(old) then return end
   s.profile = new
   P.Get()
   ns.Fire("PROFILE_CHANGED")

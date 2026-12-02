@@ -153,11 +153,18 @@ function U.Me() return U.Short(UnitName("player")) end
 
 function U.Now() return (GetServerTime and GetServerTime()) or time() end
 
--- Short unique id: sender + time + counter (enough to dedupe across clients)
-local idCounter = 0
+-- Short unique id: name + hash of the whole character + time + counter + random
+-- (1.1.1: before, "Monaco" and "Monalisa" got the same id in the same second)
+local idCounter, idHash = 0, nil
+local function hashOf(s)
+  local h = 5381
+  for i = 1, #s do h = (h * 33 + s:byte(i)) % 4096 end
+  return h
+end
 function U.NewId()
-  idCounter = (idCounter + 1) % 46656
-  return string.format("%s%x%03x", (U.Me() or "x"):sub(1, 4), U.Now(), idCounter)
+  idCounter = (idCounter + 1) % 4096
+  idHash = idHash or hashOf(U.CharKey())
+  return string.format("%s%03x%x%03x%02x", (U.Me() or "x"):sub(1, 4), idHash, U.Now(), idCounter, math.random(0, 255))
 end
 
 function U.FormatTime(ts)

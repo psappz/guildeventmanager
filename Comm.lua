@@ -152,7 +152,7 @@ function C.Send(kind, data, dist, target)
   if type(data.e) == "table" and data.e.test then return false end
   if data.ev and ns.Events and ns.Events.Get(data.ev) and ns.Events.Get(data.ev).test then return false end
   data._id = data._id or U.NewId()
-  seen[data._id] = true
+  seen[G.MyKey() .. ":" .. data._id] = GetTime()
   local body = kind .. "\t" .. ser(data)
   log("->", kind, dist, #body)
   if #body <= MAXLEN then
@@ -187,11 +187,13 @@ local function dispatch(body, senderName, dist)
   if not kind then return end
   local data = C.Deserialize(payload)
   if type(data) ~= "table" then return end
-  if data._id then
-    if seen[data._id] then return end
-    seen[data._id] = true
-  end
   local key = G.Resolve(senderName)
+  -- 1.1.1: duplicates are told apart per sender (ids of two players may meet)
+  if data._id and key then
+    local sk = key .. ":" .. tostring(data._id)
+    if seen[sk] then return end
+    seen[sk] = GetTime()
+  end
   log("<-", kind, senderName, #body)
   -- only guild members count: a message from outside the roster (a whisper, a
   -- party or raid message from a stranger) is ignored on every channel
@@ -228,6 +230,11 @@ function C.OnMessage(prefix, text, dist, senderName)
   if now - (C.partialAt or 0) > 10 then
     C.partialAt = now
     for k, p in pairs(partial) do if now - p.t > 60 then partial[k] = nil end end
+  end
+  -- 1.1.1: handled ids are kept for an hour (looked at every 5 minutes)
+  if now - (C.seenAt or 0) > 300 then
+    C.seenAt = now
+    for k, t in pairs(seen) do if type(t) ~= "number" or now - t > 3600 then seen[k] = nil end end
   end
 end
 

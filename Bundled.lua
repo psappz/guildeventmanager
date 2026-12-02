@@ -39,10 +39,30 @@ end
 
 -- switched on for the guild? Not set yet (guilds from 1.0): on when the guild's
 -- module catalogue already knows it (it was installed by a manager then)
-function B.Enabled(id)
-  local p = ns.Profile.Get()
+local function enabledIn(p, id)
   if type(p.modsOn) == "table" and p.modsOn[id] ~= nil then return p.modsOn[id] and true or false end
-  return ns.Catalog.Info(id) ~= nil
+  return type(p.mods) == "table" and p.mods[id] ~= nil
+end
+function B.Enabled(id) return enabledIn(ns.Profile.Get(), id) end
+
+-- 1.1.1: the switched-on modules of a profile as one string ("fishing,market"),
+-- so a profile change by somebody else than the guild master can be checked
+function B.State(p)
+  local on = {}
+  for _, m in ipairs(B.LIST) do if enabledIn(p, m.id) then on[#on + 1] = m.id end end
+  return table.concat(on, ",")
+end
+
+-- 1.1.1: a guild from 1.0 (no switches yet) gets them written down by its guild
+-- master, so the officers' module catalogue no longer decides
+function B.Freeze()
+  if not G.IsLeader() or not G.IsActivated() then return end
+  local p = ns.Profile.Get()
+  if type(p.modsOn) == "table" then return end
+  ns.Profile.Update(function(pr)
+    pr.modsOn = {}
+    for _, m in ipairs(B.LIST) do pr.modsOn[m.id] = enabledIn(pr, m.id) end
+  end)
 end
 
 -- guild master only
@@ -87,7 +107,7 @@ function B.Sync()
   B.announce = true      -- the first loading after login is quiet
 end
 
-ns.On("ACTIVATED", function() ns.SafeCall("bundled", B.Sync) end)
+ns.On("ACTIVATED", function() ns.SafeCall("bundled", B.Sync); ns.Schedule("gemBundledFreeze", 5, B.Freeze) end)
 ns.On("PROFILE_CHANGED", function() ns.Schedule("gemBundled", 0.5, B.Sync) end)
 
 local f = CreateFrame("Frame")

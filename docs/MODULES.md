@@ -420,6 +420,12 @@ Every change to `GuildEventManagerAPI` and `GuildEventManagerAPI.PvP`, newest fi
 - Ledger entries, achievement ids and message kinds of a released module are never reused with another meaning: old entries in the guild ledger stay readable.
 - Before 1.0 (0.x betas) the same rules apply as far as possible; breaking changes, if unavoidable, are listed here with a migration note.
 
+### API 8 · PvP API 4 – 1.1.1 (no interface change)
+
+- **Ids:** message and entry ids are longer now (name prefix, a mark of the whole character, time, counter, random). Treat them as opaque strings.
+- **Duplicates** of addon messages are recognised per sender: the same `_id` from two players is two messages.
+- **Bundled module switches** (`modsOn`) are taken only from the guild master, also when they would change through the module catalogue.
+
 ### API 8 · PvP API 4 – 1.1.0 (no interface change)
 
 - **One package:** Fishing, Holidays, Management and Marketplace ship with the core as `LoadOnDemand` addons; the guild master switches them on (`modsOn` in the guild profile). Your own module stays a separate addon and is not affected. If your module is `LoadOnDemand` as well, handle `PLAYER_LOGIN` having passed already (`IsLoggedIn()`).

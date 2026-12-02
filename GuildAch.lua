@@ -551,6 +551,13 @@ function GA.All()
   return cache
 end
 
+-- 1.1.1: an up-to-date result now (for the notices: GA.All may still hand out
+-- the result from before the new entries while its recompute waits)
+function GA.Fresh()
+  if stale or not cache or cacheSeason ~= seasonOf(U.Now()) then recompute() end
+  return cache
+end
+
 function GA.Progress(id)
   for _, x in ipairs(GA.All()) do if x.def.id == id then return x end end
 end
@@ -604,7 +611,7 @@ function GA.Check()
     local seen = ns.char.seenGach[sk] or {}
     ns.char.seenGach[sk] = seen
     local fresh = {}
-    for _, x in ipairs(GA.All()) do
+    for _, x in ipairs(GA.Fresh()) do
       for i = 1, x.tier do
         local k = x.def.id .. ":" .. tostring(x.season or 0) .. ":" .. i
         if not seen[k] then
