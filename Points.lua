@@ -215,24 +215,52 @@ end
 
 -- Totals per member for a period: { [key] = { total, pots = { pot = n } } }
 -- The ach pot is not in the ledger: achievements are worked out from it.
+-- 1.0.1: results are cached. A cached result stays valid while the ledger,
+-- the persons, the weights and the achievements are unchanged and no counted
+-- entry has dropped out of the period yet (rolling periods: since <= minTs).
+Pts.ver = 0
+ns.On("POINTS_ADDED", function() Pts.ver = Pts.ver + 1 end)
+ns.On("PROFILE_CHANGED", function() Pts.ver = Pts.ver + 1 end)
+local tCache = {}
+local function cacheOk(c, since, ach)
+  return c and c.ver == Pts.ver and c.led == ledger() and c.pver == (ns.Persons.ver or 0) and c.ach == ach
+    and since >= c.since and since <= c.minTs
+end
+
+local function addTo(res, who, pot, amt)
+  local r = res[who]
+  if not r then r = { total = 0, pots = {} }; res[who] = r end
+  r.pots[pot] = (r.pots[pot] or 0) + amt
+  r.total = r.total + amt * ns.Profile.Weight(pot)
+end
+
 function Pts.Totals(period)
   local since = Pts.PeriodStart(period)
-  local res = {}
-  local function add(who, pot, amt)
-    local r = res[who]
-    if not r then r = { total = 0, pots = {} }; res[who] = r end
-    r.pots[pot] = (r.pots[pot] or 0) + amt
-    r.total = r.total + amt * ns.Profile.Weight(pot)
-  end
+  local ach = ns.Achievements.Earned()
+  local c = tCache[period]
+  if cacheOk(c, since, ach) then return c.res end
+  local t0 = ns.Perf.Start()
+  local res, minTs = {}, math.huge
   for _, e in pairs(ledger()) do
-    if (e.ts or 0) >= since then add(ns.Persons.MainOf(e.who), e.pot, e.amt) end
-  end
-  for who, list in pairs(ns.Achievements.Earned()) do
-    for _, a in ipairs(list) do
-      if (a.ts or 0) >= since then add(who, "ach", a.pts or 0) end
+    local ts = e.ts or 0
+    if ts >= since then
+      addTo(res, ns.Persons.MainOf(e.who), e.pot, e.amt)
+      if ts < minTs then minTs = ts end
     end
   end
-  return ns.Persons.ByPerson(res)
+  for who, list in pairs(ach) do
+    for _, a in ipairs(list) do
+      local ts = a.ts or 0
+      if ts >= since then
+        addTo(res, who, "ach", a.pts or 0)
+        if ts < minTs then minTs = ts end
+      end
+    end
+  end
+  res = ns.Persons.ByPerson(res)
+  tCache[period] = { res = res, ver = Pts.ver, led = ledger(), pver = ns.Persons.ver or 0, ach = ach, since = since, minTs = minTs }
+  ns.Perf.Stop("totals", t0)
+  return res
 end
 
 -- Sorted ranking: { { key, total, pots } }
@@ -258,11 +286,26 @@ end
 -- Clan banner (Horde) / order banner (Alliance): honor + event points of the
 -- whole guild in the last 28 days. Level 1..4, thresholds from the profile.
 ---------------------------------------------------------------------------
+local bCache
 function Pts.Banner()
   local since = Pts.PeriodStart("banner")
-  local value = 0
-  for _, e in pairs(ledger()) do
-    if (e.ts or 0) >= since and (e.pot == "event" or e.pot == "honor") then value = value + e.amt end
+  local value
+  local c = bCache
+  if c and c.ver == Pts.ver and c.led == ledger() and since >= c.since and since <= c.minTs then
+    value = c.value
+  else
+    local t0 = ns.Perf.Start()
+    local minTs = math.huge
+    value = 0
+    for _, e in pairs(ledger()) do
+      local ts = e.ts or 0
+      if ts >= since and (e.pot == "event" or e.pot == "honor") then
+        value = value + e.amt
+        if ts < minTs then minTs = ts end
+      end
+    end
+    bCache = { value = value, ver = Pts.ver, led = ledger(), since = since, minTs = minTs }
+    ns.Perf.Stop("banner", t0)
   end
   local th = ns.Profile.Get().banner or { 1000, 3000, 6000 }
   local level = 1

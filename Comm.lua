@@ -203,6 +203,7 @@ end
 
 function C.OnMessage(prefix, text, dist, senderName)
   if prefix ~= C.PREFIX or not text then return end
+  ns.Perf.Count("comm in")
   if not G.IsActivated() then return end     -- guild master has not activated the addon
   if ns.demo then return end                 -- demo data must not mix with real messages
   if (G.Resolve(senderName) or G.Key(senderName)) == G.MyKey() and (dist == "GUILD" or dist == "OFFICER") then return end -- own echo
@@ -222,8 +223,12 @@ function C.OnMessage(prefix, text, dist, senderName)
       dispatch(table.concat(p.parts), senderName, dist)
     end
   end
-  -- forget unfinished messages after 60 s
-  for k, p in pairs(partial) do if GetTime() - p.t > 60 then partial[k] = nil end end
+  -- forget unfinished messages after 60 s (looked at every 10 s, 1.0.1)
+  local now = GetTime()
+  if now - (C.partialAt or 0) > 10 then
+    C.partialAt = now
+    for k, p in pairs(partial) do if now - p.t > 60 then partial[k] = nil end end
+  end
 end
 
 function C.Init()

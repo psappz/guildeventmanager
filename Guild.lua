@@ -12,9 +12,18 @@ G.rankNames = {}
 G.alias = {}       -- roster name without its last "-part" -> roster key   -- index (0 = guild master) -> name
 
 -- One key for every spelling Forever uses: "Monaco Stenz", "Monaco-Stenz", "monaco stenz-Realm"
+-- 1.0.1: remembered per name (pure function, called for every roster line
+-- and message); the memo is emptied when it gets large
+local keyMemo, keyMemoN = {}, 0
 function G.Key(name)
   if not name then return nil end
-  local k = tostring(name):lower():gsub("[%-%s]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  local k = keyMemo[name]
+  if k then return k end
+  k = tostring(name):lower():gsub("[%-%s]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  if type(name) == "string" then
+    if keyMemoN > 5000 then wipe(keyMemo); keyMemoN = 0 end
+    keyMemo[name] = k; keyMemoN = keyMemoN + 1
+  end
   return k
 end
 

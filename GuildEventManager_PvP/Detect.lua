@@ -34,7 +34,7 @@ function P.GuildInGroup()
   return n
 end
 
-local function secret(v) return issecretvalue and issecretvalue(v) or false end
+local secret = U.IsSecret
 
 local function unitName(unit)
   local ok, n, second = pcall(UnitName, unit)
@@ -59,6 +59,16 @@ P.IsEnemyPlayer, P.UnitNameOf, P.NameKey = isEnemyPlayer, unitName, key
 ---------------------------------------------------------------------------
 -- Debts (by name: GUIDs of enemies are not readable without the combat log)
 ---------------------------------------------------------------------------
+-- 1.0.1: is there any open debt? (no list; for the per-event check in combat)
+function P.HasOpenDebt()
+  local now = U.Now()
+  local maxAge = (P.Rules().debtDays or 7) * 86400
+  for _, d in ipairs(P.Char().debts) do
+    if d.state == "open" and now - d.t <= maxAge then return true end
+  end
+  return false
+end
+
 function P.OpenDebts()
   local list, now = {}, U.Now()
   local maxAge = (P.Rules().debtDays or 7) * 86400
@@ -381,6 +391,7 @@ end
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent", function(self, event, arg1)
+  core.Perf.Event(event)
   if event == "PLAYER_LOGIN" then
     for _, e in ipairs({ "PLAYER_PVP_KILLS_CHANGED", "CHAT_MSG_COMBAT_HONOR_GAIN", "PLAYER_DEAD",
       "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "PLAYER_REGEN_ENABLED",
@@ -430,13 +441,17 @@ f:SetScript("OnEvent", function(self, event, arg1)
   elseif event == "NAME_PLATE_UNIT_ADDED" then
     core.SafeCall("pvpSee", seeUnit, arg1)
     core.SafeCall("pvpAlive", noteAlive, arg1)
-  elseif event == "UNIT_HEALTH" and (arg1 == "target" or (type(arg1) == "string" and arg1:find("^nameplate"))) then
-    if arg1 == "target" and not targetName and isEnemyPlayer("target") then targetName = unitName("target") end
+  elseif event == "UNIT_HEALTH" and (arg1 == "target" or (type(arg1) == "string" and arg1:sub(1, 9) == "nameplate")) then
+    -- 1.0.1: everything below is about enemy players – creatures leave here
+    -- (before: two protected calls and a list of all debts per health tick)
+    if not isEnemyPlayer(arg1) then return end
+    local t0 = core.Perf.Start()
+    if arg1 == "target" and not targetName then targetName = unitName("target") end
     core.SafeCall("pvpAlive", noteAlive, arg1)
     core.SafeCall("pvpDeadSeen", noteDead, arg1)
     -- a debtor dies in our target or near us (nameplate) while we fight: revenge taken
     local fighting = (UnitAffectingCombat and UnitAffectingCombat("player")) or (GetTime() - (P.lastCombat or 0) < 10)
-    if fighting and #P.OpenDebts() > 0 then
+    if fighting and P.HasOpenDebt() then
       local name = deadEnemyName(arg1)
       local how = arg1 == "target" and "target" or "near"
       -- wait 2 seconds: a hunter playing dead gets up again (then he is off the list)
@@ -452,6 +467,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
         if C_Timer and C_Timer.After then C_Timer.After(2, redeem) else redeem() end
       end
     end
+    core.Perf.Stop("pvp unit_health", t0)
   elseif event == "UNIT_HEALTH" and arg1 == "player" then
     -- we take damage: note which enemy player is on us
     core.Schedule("gemPvpScan", 0.2, scanAttackers)

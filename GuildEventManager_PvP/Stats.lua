@@ -8,7 +8,7 @@ if not core then return end
 local U, G, C = core.U, core.Guild, core.Comm
 local L = P.L
 
-local function secret(v) return issecretvalue and issecretvalue(v) or false end
+local secret = core.U.IsSecret
 local function num(v) if v == nil or secret(v) then return nil end return tonumber(v) end
 
 local function try(fn, ...)

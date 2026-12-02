@@ -488,8 +488,8 @@ local function eval(ctx, a, from, to)
 end
 GA.Eval = eval
 
-local cache, cacheAt
-function GA.Dirty() cache = nil end
+local cache, cacheAt, stale, cacheSeason
+function GA.Dirty() cache = nil; stale = nil end
 
 -- every guild achievement with its state:
 -- { def, have, tier, next, tierTs, contrib, top = { {who, n} }, mine,
@@ -529,8 +529,25 @@ local function compute()
   return out
 end
 
+-- 1.0.1: as Achievements.Earned – new entries mark the result stale, it is
+-- worked out once per burst; a new season or 10 minutes work it out at once
+local function recompute()
+  local t0 = ns.Perf.Start()
+  cache = compute(); cacheAt = GetTime(); stale = nil
+  cacheSeason = seasonOf(U.Now())
+  ns.Perf.Stop("gach compute", t0)
+end
+
 function GA.All()
-  if not cache or (GetTime() - (cacheAt or 0)) > 30 then cache = compute(); cacheAt = GetTime() end
+  if not cache or cacheSeason ~= seasonOf(U.Now()) or (GetTime() - (cacheAt or 0)) > 600 then
+    recompute()
+  elseif stale and not ns.Pending("gemGachRecalc") then
+    ns.Schedule("gemGachRecalc", 0.5, function()
+      if not stale then return end
+      recompute()
+      if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+    end)
+  end
   return cache
 end
 
@@ -570,8 +587,10 @@ end
 -- New trophies: plaque for everyone online, chat line, notice
 ---------------------------------------------------------------------------
 local lastCheck = 0
+function GA.MarkStale() stale = true end
+
 function GA.Check()
-  cache = nil
+  stale = true
   if ns.demo then return end
   -- at most every 30 seconds (a PvP evening books an entry every few seconds)
   local wait = math.max(2, 30 - (GetTime() - lastCheck))
@@ -618,5 +637,5 @@ ns.Comm.On("HELLO", function(data, from)
   local key = from and (G.Resolve and G.Resolve(from) or G.Key(from))
   if not s or not key then return end
   s.gemSeen = s.gemSeen or {}
-  if not s.gemSeen[key] then s.gemSeen[key] = U.Now(); cache = nil end
+  if not s.gemSeen[key] then s.gemSeen[key] = U.Now(); stale = true end
 end)

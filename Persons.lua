@@ -44,8 +44,10 @@ function P.Account()
   return a
 end
 
+P.ver = 0
 function P.Dirty()
   index = nil
+  P.ver = P.ver + 1
   if ns.Achievements and ns.Achievements.Dirty then ns.Achievements.Dirty() end
 end
 
@@ -69,6 +71,14 @@ end
 -- Index: links set by managers first, the players' own links override them.
 -- The own account is linked too when the player chose "off".
 ---------------------------------------------------------------------------
+-- a character in a twink rank of the guild structure (twink, officer twink)
+local function inTwinkRank(key)
+  local r = G.roster[key]
+  local S = ns.Struct
+  return r and r.rankIndex and S and (S.HasRank("twink", r.rankIndex) or S.HasRank("otwink", r.rankIndex)) or false
+end
+P.InTwinkRank = inTwinkRank
+
 local function build()
   index = {}
   local s = guildStore()
@@ -93,6 +103,24 @@ local function build()
   if a and a.main then
     index[a.main] = nil
     for k, v in pairs(a.chars) do if v and k ~= a.main then index[k] = a.main end end
+  end
+  -- 1.1: the ranks are the leadership's word too. A player's own "main" in a
+  -- twink rank whose twink holds a normal rank is turned round (the highest
+  -- rank becomes the main). Links set by the leadership below still win.
+  local mains = {}
+  for alt, m in pairs(index) do mains[m] = mains[m] or {}; mains[m][#mains[m] + 1] = alt end
+  for m, alts in pairs(mains) do
+    if inTwinkRank(m) then
+      local best
+      for _, x in ipairs(alts) do
+        local r = G.roster[x]
+        if r and r.rankIndex and not inTwinkRank(x) and (not best or r.rankIndex < G.roster[best].rankIndex) then best = x end
+      end
+      if best then
+        index[best] = nil; index[m] = best
+        for _, x in ipairs(alts) do if x ~= best then index[x] = best end end
+      end
+    end
   end
   -- the leadership decides: its links come last and win (also on the
   -- player's own client)
@@ -351,14 +379,6 @@ function P.ExternalOwner(name)
   end
 end
 
-function P.SetShareExternal(on)
-  local a = P.Account()
-  if not a then return end
-  a.ext = on and true or false
-  P.PublishExt()
-  if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
-end
-
 function P.PublishExt(target)
   local a = P.Account()
   if not a or not a.main then return end
@@ -576,6 +596,18 @@ C.On("PERSR", function(data, from)
   P.Dirty()
   ns.Fire("PERSONS_CHANGED")
 end)
+
+-- ranks or the guild structure changed: the twink ranks above may turn a link round
+local twinkSig = ""
+local function checkTwinkRanks()
+  local list = {}
+  for k in pairs(G.roster) do if inTwinkRank(k) then list[#list + 1] = k end end
+  table.sort(list)
+  local sig = table.concat(list, ",")
+  if sig ~= twinkSig then twinkSig = sig; P.Dirty() end
+end
+ns.On("ROSTER_READ", checkTwinkRanks)
+ns.On("PROFILE_CHANGED", checkTwinkRanks)
 
 ns.On("ACTIVATED", function()
   ns.Schedule("gemPersLogin", 6 + math.random() * 6, P.Login)

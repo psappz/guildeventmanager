@@ -64,12 +64,20 @@ local function str(v)
   return s
 end
 local function num(v) v = val(v); return v and tonumber(v) or nil end
+-- 1.0.1: no table per call (up to six results; a hidden value becomes nil)
+local function pass(ok, a, b, c, d, e, g)
+  if not ok then return nil end
+  if isSecret(a) then a = nil end
+  if isSecret(b) then b = nil end
+  if isSecret(c) then c = nil end
+  if isSecret(d) then d = nil end
+  if isSecret(e) then e = nil end
+  if isSecret(g) then g = nil end
+  return a, b, c, d, e, g
+end
 local function call(fn, ...)
   if type(fn) ~= "function" then return nil end
-  local r = { pcall(fn, ...) }
-  if not r[1] then return nil end
-  for i = 2, #r do if isSecret(r[i]) then r[i] = nil end end
-  return unpack(r, 2)
+  return pass(pcall(fn, ...))
 end
 GW.Str, GW.Num, GW.Call = str, num, call
 
@@ -82,7 +90,7 @@ local function now()
 end
 
 function GW.MapID()
-  local m = call(function() return C_Map.GetBestMapForUnit("player") end)
+  local m = C_Map and call(C_Map.GetBestMapForUnit, "player")
   return num(m)
 end
 
@@ -144,7 +152,15 @@ local registered = {}
 local function sync()
   local want = wantedEvents()
   for ev in pairs(want) do
-    if not registered[ev] then registered[ev] = pcall(f.RegisterEvent, f, ev) and true or nil end
+    if not registered[ev] then
+      -- 1.0.1: unit events only for the player (the handlers look at nothing
+      -- else; before, every cast of every raid member and nameplate came in)
+      if ev:sub(1, 5) == "UNIT_" and f.RegisterUnitEvent then
+        registered[ev] = pcall(f.RegisterUnitEvent, f, ev, "player") and true or nil
+      else
+        registered[ev] = pcall(f.RegisterEvent, f, ev) and true or nil
+      end
+    end
   end
   for ev in pairs(registered) do
     if not want[ev] then pcall(f.UnregisterEvent, f, ev); registered[ev] = nil end
@@ -344,5 +360,5 @@ local function onEvent(_, event, ...)
     if not dupe("zone:" .. tostring(m) .. tostring(z), 2) then fire("zone", { zone = z, sub = s, map = m }) end
   end
 end
-f:SetScript("OnEvent", function(...) ns.SafeCall("gameWatcher", onEvent, ...) end)
+f:SetScript("OnEvent", function(self, ev, ...) ns.Perf.Event(ev); ns.SafeCall("gameWatcher", onEvent, self, ev, ...) end)
 GW.Handle = onEvent   -- tests

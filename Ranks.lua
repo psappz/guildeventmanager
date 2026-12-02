@@ -28,14 +28,6 @@ end
 
 local function prof() return ns.Profile and ns.Profile.Get() or {} end
 
-function R.RankByName(name)
-  local want = tostring(name or ""):lower()
-  if want == "" then return nil end
-  for i, n in pairs(G.rankNames) do
-    if type(n) == "string" and n:lower() == want then return i end
-  end
-end
-
 local function first(base)
   local t = ns.Struct and ns.Struct.Ranks(base) or {}
   return t[1]
@@ -50,18 +42,8 @@ end
 -- Bank characters: ranks, inactivity and purge leave them alone
 function R.IsBank(key)
   if not key then return false end
-  local b = prof().bankChars
-  if type(b) == "table" and b[key] == true then return true end
   local r = G.roster[key]
   return r and ns.Struct and ns.Struct.HasRank("bank", r.rankIndex) or false
-end
-
-function R.SetBank(key, on)
-  if not key or not R.Allowed() then return end
-  ns.Profile.Update(function(pr)
-    pr.bankChars = pr.bankChars or {}
-    pr.bankChars[key] = on and true or nil
-  end)
 end
 
 -- Days the person (all characters in the roster, bank characters aside) has been offline
@@ -247,17 +229,6 @@ function R.OpenInGuild(key)
     end)
   end
   return true
-end
-
--- Right before the button runs the macro: remember the old ranks
-function R.Clicked(covered)
-  local s = store()
-  if not s then return end
-  for _, x in ipairs(covered or {}) do
-    if x.why == "back" then s.rankPrev[x.key] = nil
-    elseif s.rankPrev[x.key] == nil then s.rankPrev[x.key] = x.from end
-  end
-  ns.Schedule("gemRankRoster", 2, G.RequestRoster)
 end
 
 function R.Allowed()

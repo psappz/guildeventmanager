@@ -22,6 +22,7 @@ On PvP realms, guilds coordinate their open-world PvP with GuildEventManager.
 
 - **Blood debt:** a guildmate was killed? His killer owes the guild – take revenge within 7 days and earn GP for it.
 - **Bounties and WANTED posters:** put a price on an enemy's head – paid from the GP you earned yourself. Whoever in the guild takes him down collects it.
+- **Most Wanted:** the leadership puts the worst enemies of the guild on a list that never expires – the guild pays for every kill, and the poster counts how often he went down.
 - **War drum / storm bell:** call the guild to your position with one click – everyone gets a waypoint.
 - **Duels of honour and oaths** with witnesses, a PvP season with a podium and kill statistics.
 
@@ -46,7 +47,7 @@ The same goes for the **Sunday fishing tournament**: your guild runs its own ran
 
 ## Keep your guild organised
 
-- Members list with **mains and twinks** – the leadership decides who is who.
+- Members list with **mains and twinks** – the leadership and the guild ranks decide who is who.
 - **Organisation chart** with functions such as raid lead, class leads, guild bank.
 - **Rank care:** GuildEventManager suggests ranks for twinks and inactive members – you click them through in Blizzard's guild window.
 
@@ -62,30 +63,29 @@ The same goes for the **Sunday fishing tournament**: your guild runs its own ran
 
 ---
 
-## Modules – add only what your guild wants
+## Modules – included, the guild master switches them on
 
-<p><a href="https://www.curseforge.com/wow/addons/guildeventmanager-fishing"><img src="https://raw.githubusercontent.com/psappz/GuildEventManager_Fishing/main/docs/media/logo.png" width="64" style="vertical-align:middle"></a>&nbsp;&nbsp;<strong><a href="https://www.curseforge.com/wow/addons/guildeventmanager-fishing">GuildEventManager Fishing</a></strong> – guild scoring at the Sunday fishing tournament, your own fishing contests, fishing PvP and Anglergeddon.</p>
-<p><a href="https://www.curseforge.com/wow/addons/guildeventmanager-holidays"><img src="https://raw.githubusercontent.com/psappz/GuildEventManager_Holidays/main/docs/media/logo.png" width="64" style="vertical-align:middle"></a>&nbsp;&nbsp;<strong><a href="https://www.curseforge.com/wow/addons/guildeventmanager-holidays">GuildEventManager Holidays</a></strong> – Winter Veil (gift giving, Secret Santa, snowball fights and duels, Greench hunt), Lunar Festival, Love is in the Air.</p>
-<p><a href="https://www.curseforge.com/wow/addons/guildeventmanager-management"><img src="https://raw.githubusercontent.com/psappz/GuildEventManager_Management/main/docs/media/logo.png" width="64" style="vertical-align:middle"></a>&nbsp;&nbsp;<strong><a href="https://www.curseforge.com/wow/addons/guildeventmanager-management">GuildEventManager Management</a></strong> – member files for the leadership, activity of the last four weeks, promotion suggestions.</p>
-<p><a href="https://www.curseforge.com/wow/addons/guildeventmanager-marketplace"><img src="https://raw.githubusercontent.com/psappz/GuildEventManager_Marketplace/main/docs/media/logo.png" width="64" style="vertical-align:middle"></a>&nbsp;&nbsp;<strong><a href="https://www.curseforge.com/wow/addons/guildeventmanager-marketplace">GuildEventManager Marketplace</a></strong> – "Who can make it?" with materials, gaps of the guild, guild stock from guild bank and bank characters.</p>
+All modules come with the one download. The guild master switches on the ones his guild wants – in the guided setup or under Settings » Modules – and they are switched on for every member. Switched-off modules are not even loaded.
 
-When the guild master installs a module, it is switched on for the whole guild.
+<p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/fishing.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Fishing</strong> – guild scoring at the Sunday fishing tournament, your own fishing contests, fishing PvP and Anglergeddon.</p>
+<p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/holidays.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Holidays</strong> – Winter Veil (gift giving, Secret Santa, snowball fights and duels, Greench hunt), Lunar Festival, Love is in the Air.</p>
+<p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/management.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Management</strong> – member files for the leadership, activity of the last four weeks, promotion suggestions.</p>
+<p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/marketplace.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Marketplace</strong> – "Who can make it?" with materials, gaps of the guild, guild stock from guild bank and bank characters.</p>
 
 ## Build your own module
 
-Your guild has its own traditions? **Write a module for them.** The four modules above use only the public API – the same one your module gets: event types, contests with live standings, GP and achievements, your own page and settings, messages to the guild.
+Your guild has its own traditions? **Write a module for them.** The modules above use only the public API – the same one your module gets: event types, contests with live standings, GP and achievements, your own page and settings, messages to the guild.
 
 👉 **[Developer guide: building modules](https://github.com/psappz/guildeventmanager/blob/main/docs/MODULES.md)** – step by step, with examples, a test checklist and autocomplete for your editor.
 
 ---
 
-## New in 1.0
+## New in 1.1
 
-- **Guided setup** for guild masters, with a guild chat line and a Discord post with all download links
-- **Live window for contests** – the leader ends counting in one click, everyone sees the final standings
-- **Four modules** as separate downloads: Fishing, Holidays, Management, Marketplace
-- **The leadership decides** who is main and who is twink
-- **Introduction for officers** and a new look: the guild banner as icon, clearer Alliance colours
+- **One download:** Fishing, Holidays, Management and Marketplace are included – the guild master switches them on, switched-off modules are not even loaded. *Installed a module separately before? Uninstall it in the CurseForge app; your data stay.*
+- **Most Wanted** – bounties that never expire and pay for every kill
+- **Faster:** less stutter from guild achievements, PvP evenings and the poster carousel
+- **Ranks decide** about main and twink when the leadership has not linked them
 
 ---
 
@@ -113,7 +113,7 @@ Your guild has its own traditions? **Write a module for them.** The four modules
 | `/gem oath [1-3] [text]` | swear an oath |
 | `/gem market [item]` | Marketplace module: who in the guild can make it? |
 | `/gem minimap` | show or hide the minimap button |
-| `/gem errors` | error log – please add it to bug reports |
+| `/gem errors` · `/gem debug perf` | error log and performance counters – please add them to bug reports |
 
 ---
 

@@ -345,14 +345,6 @@ function T.AddTeam(e)
   return true
 end
 
-function T.RemoveEmpty(e)
-  if not T.CanEdit(e) then return false end
-  local t = U.Copy(T.Get(e) or { size = 5, list = {} })
-  for i = #t.list, 1, -1 do if #t.list[i].m == 0 then table.remove(t.list, i) end end
-  save(e, t)
-  return true
-end
-
 -- renames team i ("" = back to "Team <id>")
 function T.Rename(e, i, name)
   if not T.CanEdit(e) or not T.Get(e) then return false end

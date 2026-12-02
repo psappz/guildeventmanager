@@ -216,15 +216,6 @@ function P.OpenWorld()
   return not inInstance
 end
 
--- Grey level (gives no honor) as in the classic client
-function P.GreyLevel(level)
-  level = level or UnitLevel("player") or 1
-  if level <= 5 then return 0 end
-  if level <= 39 then return level - 5 - math.floor(level / 10) end
-  if level <= 59 then return level - 1 - math.floor(level / 5) end
-  return level - 9
-end
-
 function P.Today() return date("%Y-%m-%d", U.Now()) end
 
 function P.Char()

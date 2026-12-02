@@ -143,21 +143,23 @@ local function pos(f, fs, x, y, align)
 end
 
 -- the unit token of a visible enemy with this name (target, mouseover, nameplates)
+-- 1.2: no closure and no table per call (it runs every second per visible poster)
+local FIXED_UNITS = { "target", "mouseover", "focus" }
+local function unitIs(u, k)
+  if U.UnitTrue(UnitExists, u) and U.UnitTrue(UnitIsPlayer, u) then
+    local n = P.UnitNameOf and P.UnitNameOf(u)
+    if n and P.BountyKey(n) == k then return true end
+  end
+end
 function P.FindUnitByName(name)
   local k = P.BountyKey(name)
-  local function test(u)
-    if U.UnitTrue(UnitExists, u) and U.UnitTrue(UnitIsPlayer, u) then
-      local n = P.UnitNameOf and P.UnitNameOf(u)
-      if n and P.BountyKey(n) == k then return true end
-    end
-  end
-  for _, u in ipairs({ "target", "mouseover", "focus" }) do if test(u) then return u end end
+  for i = 1, #FIXED_UNITS do local u = FIXED_UNITS[i]; if unitIs(u, k) then return u end end
   if C_NamePlate and C_NamePlate.GetNamePlates then
     local ok, plates = pcall(C_NamePlate.GetNamePlates)
     if ok and type(plates) == "table" then
       for _, plate in ipairs(plates) do
         local u = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-        if u and test(u) then return u end
+        if u and unitIs(u, k) then return u end
       end
     end
   end
@@ -190,6 +192,15 @@ function P.NewPoster(parent)
   f.liveTag:SetText(L.WNT_LIVE)
   f.liveTag:SetTextColor(1, 0.3, 0.25, 1)
   f.liveTag:Hide()
+  -- 1.2 Most Wanted: a band over the portrait and the kill counter (above the live model)
+  f.over = CreateFrame("Frame", nil, f)
+  f.over:SetAllPoints()
+  f.over:SetFrameLevel(f.model:GetFrameLevel() + 2)
+  f.mwBand = f.over:CreateTexture(nil, "ARTWORK")
+  f.mwBand:SetColorTexture(0.55, 0.06, 0.04, 0.88)
+  f.mwTag = f.over:CreateFontString(nil, "OVERLAY")
+  f.mwCount = f.over:CreateFontString(nil, "OVERLAY")
+  f.mwBand:Hide(); f.mwTag:Hide(); f.mwCount:Hide()
 
   function f:Layout(faction)
     local Lay = LAYOUT[faction] or LAYOUT.horde
@@ -209,6 +220,13 @@ function P.NewPoster(parent)
     self.unknown:SetPoint("CENTER", self, "TOPLEFT", (h[1] + h[3] / 2) * S, -(h[2] + h[4] / 2) * S)
     self.liveTag:ClearAllPoints()
     self.liveTag:SetPoint("TOPLEFT", self, "TOPLEFT", h[1] * S + 6, -h[2] * S - 5)
+    self.mwBand:ClearAllPoints()
+    self.mwBand:SetPoint("TOPLEFT", self, "TOPLEFT", h[1] * S, -(h[2] + h[4]) * S + 30)
+    self.mwBand:SetSize(h[3] * S, 26)
+    self.mwCount:ClearAllPoints()
+    self.mwCount:SetPoint("CENTER", self.mwBand, "CENTER", 0, 0)
+    self.mwTag:ClearAllPoints()
+    self.mwTag:SetPoint("BOTTOM", self.mwBand, "TOP", 0, 2)
     local font, ink, soft = Lay.font, Lay.ink, Lay.soft
     setText(self.l1, font, 9.5, soft, L.WNT_RACE); pos(self, self.l1, Lay.cols[1], Lay.lab)
     setText(self.l2, font, 9.5, soft, L.WNT_CLASS); pos(self, self.l2, Lay.cols[2], Lay.lab)
@@ -253,7 +271,17 @@ function P.NewPoster(parent)
     local zone = i.z or "?"
     if i.sz and i.sz ~= "" and i.sz ~= i.z then zone = i.sz .. ", " .. zone end
     setText(self.zone, font, 13, ink, zone, 190); after(self.zoneL, self.zone); self.zone:SetWidth(190)
-    setText(self.untilV, font, 13, ink, date("%d.%m. %H:%M", P.BountyEnds(b))); after(self.untilL, self.untilV)
+    local mw = b.mw ~= nil
+    setText(self.untilV, font, 13, ink, mw and L.WNT_MW_FOREVER or date("%d.%m. %H:%M", P.BountyEnds(b))); after(self.untilL, self.untilV)
+    self.mwBand:SetShown(mw); self.mwTag:SetShown(mw); self.mwCount:SetShown(mw)
+    if mw then
+      self.mwTag:SetFont("Fonts\\FRIZQT__.TTF", 15, "THICKOUTLINE")
+      self.mwTag:SetTextColor(0.95, 0.2, 0.12, 1)
+      self.mwTag:SetText(L.WNT_MW_TAG)
+      self.mwCount:SetFont("Fonts\\FRIZQT__.TTF", 13, "OUTLINE")
+      self.mwCount:SetTextColor(1, 0.9, 0.7, 1)
+      self.mwCount:SetText(L.WNT_MW_COUNT:format(b.cnt or 0))
+    end
     setText(self.reward, font, 26, Lay.band2, tostring(P.BountyTotal(b)) .. " " .. P.GPTag(true))
     local by = G.Display(b.by)
     if b.gb then by = L.WNT_CHEST:format(by) end
@@ -301,6 +329,11 @@ function P.NewPoster(parent)
     local unit = self.forceUnit and self.forceUnit()
     unit = unit or (b and P.BountyState(b) == "open" and not self.noLive and P.FindUnitByName(b.target))
     if unit then
+      local guid = U.UnitVal and U.UnitVal(UnitGUID, unit) or nil
+      if unit == self.liveUnit and guid and guid == self.liveGuid then          -- 1.2: same enemy, nothing to redo
+        self.portrait:Hide(); self.unknown:Hide()
+        return
+      end
       local ok = pcall(self.model.SetUnit, self.model, unit)
       if ok then
         -- a bit less zoom and the model a little lower, so the head is in the frame
@@ -309,12 +342,12 @@ function P.NewPoster(parent)
         if self.model.SetPortraitZoom then pcall(self.model.SetPortraitZoom, self.model, ws.liveZoom or 0.9) end
         if self.model.SetPosition then pcall(self.model.SetPosition, self.model, 0, 0, -(ws.liveDown or 0.05)) end
         self.model:Show(); self.liveTag:Show(); self.portrait:Hide(); self.unknown:Hide()
-        self.liveUnit = unit
+        self.liveUnit = unit; self.liveGuid = guid
         return
       end
     end
     if self.liveUnit then
-      self.liveUnit = nil
+      self.liveUnit = nil; self.liveGuid = nil
       self.model:Hide(); self.liveTag:Hide()
       if b then
         local file = P.PortraitFile(b.i)

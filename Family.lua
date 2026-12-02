@@ -33,12 +33,6 @@ function F.Line(title)
     return (title or "Manager family") .. ":  " .. table.concat(parts, "   ")
 end
 
-function F.Missing()
-    local out = {}
-    for _, name in ipairs(F.MEMBERS) do if state(name) == "missing" then table.insert(out, name) end end
-    return out
-end
-
 -- Opens a sibling addon's main window (only when it is loaded)
 function F.Open(name)
     if state(name) ~= "loaded" then return false end

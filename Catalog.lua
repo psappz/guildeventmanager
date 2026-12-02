@@ -62,7 +62,9 @@ function K.Sync()
   local known = K.List()
   local add = {}
   for id, def in pairs(ns.Modules.modules) do
-    if not K.IsCore(id) and not known[id] then add[id] = entryOf(def) end
+    -- 1.1: a bundled module the guild master switched off is not added again
+    local off = ns.Bundled and ns.Bundled.Is(id) and not ns.Bundled.Enabled(id)
+    if not K.IsCore(id) and not known[id] and not off then add[id] = entryOf(def) end
   end
   if not next(add) then return end
   ns.Profile.Update(function(p)
@@ -224,8 +226,6 @@ local function seenVersions()
   ns.db.versions = ns.db.versions or { best = {}, told = {} }
   return ns.db.versions
 end
-
-function K.Highest(id) return seenVersions().best[id] end
 
 -- versions of another member (from HELLO or VER); returns true if he is behind us
 function K.SeeVersions(vs, from)

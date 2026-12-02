@@ -87,6 +87,8 @@ local function initDB()
   db.chars = db.chars or {}
   ns.FoldRealms(db)
   db.chars[U.CharKey()] = db.chars[U.CharKey()] or {}
+  -- 1.1: the model and sound probes are gone; their old logs too
+  db.modelProbe, db.soundProbe = nil, nil
   ns.db = db
   ns.char = db.chars[U.CharKey()]
   if ns.freshInstall then db.introPending = time() end
@@ -149,7 +151,8 @@ ns.SlashExt = ns.SlashExt or {}   -- modules add commands: ns.SlashExt.drum = fu
 ns.DebugExt = ns.DebugExt or {}   -- test and diagnosis: /gem debug <name> (1.0)
 
 -- 1.0: players see only the commands that make sense for them; every test and
--- diagnosis command lives under /gem debug. Old names still answer with a hint.
+-- diagnosis command lives under /gem debug (modules still register some of
+-- them as ns.SlashExt.<old name>; they are moved here on first use).
 local MOVED = { probe = "probe", export = "export", demo = "demo", tabard = "tabard", testteams = "teams", alliance = "alliance",
   allianz = "alliance", horde = "horde", look = "look", wanted = "wanted", recap = "recap", pvpcheck = "pvp", revenge = "revenge",
   holiday = "holiday" }
@@ -157,9 +160,7 @@ local function moveDebug()
   for old, new in pairs(MOVED) do
     local fn = ns.SlashExt[old]
     if fn and not ns.DebugExt[new] then ns.DebugExt[new] = fn end
-    if fn or ns.DebugExt[new] then
-      ns.SlashExt[old] = function() U.Print(ns.L.DEBUG_MOVED:format("/gem debug " .. new)) end
-    end
+    ns.SlashExt[old] = nil
   end
 end
 ns.MoveDebugCommands = moveDebug
@@ -207,9 +208,6 @@ SlashCmdList.GUILDEVENTMANAGER = function(msg)
   elseif cmd == "minimap" then ns.Minimap.ToggleShown()
   elseif cmd == "errors" then errorsCmd(rest)
   elseif cmd == "debug" then debugCmd(rest)
-  elseif cmd == "clearerrors" then U.Print(ns.L.DEBUG_MOVED:format("/gem errors clear"))
-  elseif cmd == "status" or cmd == "sync" or cmd == "plaque" or cmd == "plakette" then
-    U.Print(ns.L.DEBUG_MOVED:format("/gem debug " .. (cmd == "plakette" and "plaque" or cmd)))
   elseif ns.SlashExt[cmd] then ns.SafeCall("slash:" .. cmd, ns.SlashExt[cmd], rest)
   else U.Print(ns.L.HELP .. " · /gem events · /gem ach · /gem banner · /gem ledger · /gem minimap · /gem errors" .. (ns.HelpExt or "")) end
 end
@@ -251,7 +249,9 @@ end
 
 function handlers.GUILD_ROSTER_UPDATE()
   ns.Schedule("gemRosterRead", 0.5, function()
+    local t0 = ns.Perf.Start()
     G.ReadRoster()
+    ns.Perf.Stop("roster read", t0)
     ns.CheckActivation()
     ns.Fire("ROSTER_READ")
     if not ns.actPoll then ns.actPoll = true; ns.Schedule("gemActPoll", 60, pollActivation) end
@@ -287,5 +287,6 @@ f:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 f:SetScript("OnEvent", function(self, event, ...)
   local h = handlers[event]
   if not h then return end
+  ns.Perf.Event(event)
   if event == "PLAYER_LOGIN" then ns.SafeCall(event, h, self) else ns.SafeCall(event, h, ...) end
 end)

@@ -322,6 +322,8 @@ function D.Start(faction, preview)
   -- modules add their own sample data (API 7: API.On("DEMO_START", fn(info)))
   local members = {}
   for _, m in ipairs(MEMBERS) do members[#members + 1] = G.Key(m[1]) end
+  -- 1.1: the bundled modules are loaded first, so they get the event too
+  if ns.Bundled then ns.SafeCall("bundled", ns.Bundled.Sync) end
   ns.Fire("DEMO_START", { me = data.me, members = members, store = data.store, roster = data.roster, now = U.Now(), lang = lang() })
   ns.Achievements.Dirty()
   if preview then return end

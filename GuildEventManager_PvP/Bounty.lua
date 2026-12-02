@@ -68,8 +68,18 @@ function P.BountyTotal(b)
   return sum
 end
 
+-- 1.2: Most Wanted (b.mw) – set by officers, paid by the guild, never expires
+-- and stays open when it is collected; b.cnt counts the kills.
+local function mwPause() return rule("bountyPause", 6) * 3600 end
+-- when a Most Wanted pays again (nil = now)
+function P.MostWantedReady(b)
+  if not (b and b.mw and b.lts) then return nil end
+  local at = b.lts + mwPause()
+  if U.Now() < at then return at end
+end
+
 function P.BountyState(b)
-  if b.state == "open" and U.Now() - (b.ts or 0) > days() * DAY then return "expired" end
+  if b.state == "open" and not b.mw and U.Now() - (b.ts or 0) > days() * DAY then return "expired" end
   return b.state
 end
 
@@ -78,11 +88,12 @@ function P.GPTag(big) return U.Coin(big) .. " " .. L.GP_SHORT end
 
 function P.BountyEnds(b) return (b.ts or 0) + days() * DAY end
 
--- open bounties, highest first
+-- open bounties, Most Wanted first, then highest first
 function P.OpenBounties()
   local res = {}
   for _, b in pairs(P.bounties) do if P.BountyState(b) == "open" then res[#res + 1] = b end end
   table.sort(res, function(x, y)
+    if (x.mw and 1 or 0) ~= (y.mw and 1 or 0) then return x.mw ~= nil end
     local tx, ty = P.BountyTotal(x), P.BountyTotal(y)
     if tx ~= ty then return tx > ty end
     return (x.ts or 0) < (y.ts or 0)
@@ -130,7 +141,7 @@ P.MyGP = myBalance
 P.seenEnemies = P.seenEnemies or {}
 local seenCount = 0
 
-local function secret(v) return issecretvalue and issecretvalue(v) or false end
+local secret = U.IsSecret
 local function clean(v) if v == nil or secret(v) then return nil end return v end
 
 -- The layer: the game has no function for it. A creature's GUID is
@@ -138,6 +149,8 @@ local function clean(v) if v == nil or secret(v) then return nil end return v en
 -- layer (the way LayerSwap and Nova World Buffs read it). Letters like "Layer B"
 -- are given by every client itself, so between players only the raw id can be
 -- compared: the poster says "yours" or "another".
+-- 1.0.1: per layer id only the first creature is kept; a second, different
+-- creature with the same id decides (bounded, no counting over all GUIDs)
 local layerNow, layerVotes = nil, {}
 local function readLayer(unit)
   if not UnitGUID then return end
@@ -149,22 +162,14 @@ local function readLayer(unit)
     if U.UnitTrue(UnitPlayerControlled, unit) then return end
   end
   local id = server .. "-" .. zoneUID
-  layerVotes[id] = layerVotes[id] or {}
-  layerVotes[id][guid] = true
-  local n = 0
-  for _ in pairs(layerVotes[id]) do n = n + 1 end
-  if n >= 2 and layerNow ~= id then layerNow = id end   -- two different creatures agree
+  if layerNow == id then return end
+  local first = layerVotes[id]
+  if not first then layerVotes[id] = guid
+  elseif first ~= guid then layerNow = id end   -- two different creatures agree
 end
 P.ReadLayer = readLayer
 
 function P.Layer() return layerNow end
-
-function P.LayerText(id)
-  if not id then return "–" end
-  if layerNow and id == layerNow then return L.WNT_LAYER_SAME end
-  if layerNow then return L.WNT_LAYER_OTHER end
-  return "?"
-end
 
 do
   local lf = CreateFrame("Frame")
@@ -174,9 +179,14 @@ do
   lf:RegisterEvent("ZONE_CHANGED_NEW_AREA")
   lf:RegisterEvent("PLAYER_ENTERING_WORLD")
   lf:SetScript("OnEvent", function(_, ev, unit)
+    core.Perf.Event(ev)
     if ev == "ZONE_CHANGED_NEW_AREA" or ev == "PLAYER_ENTERING_WORLD" then layerNow, layerVotes = nil, {}; return end
     local u = (ev == "PLAYER_TARGET_CHANGED" and "target") or (ev == "UPDATE_MOUSEOVER_UNIT" and "mouseover") or unit
-    if u then pcall(readLayer, u) end
+    if u then
+      local t0 = core.Perf.Start()
+      pcall(readLayer, u)
+      core.Perf.Stop("pvp layer", t0)
+    end
   end)
 end
 
@@ -273,7 +283,8 @@ end
 
 local function send(kind, data) if not core.demo then C.Send(kind, data) end end
 local function sendBounty(b)
-  send("BNTY", { b = { id = b.id, by = b.by, target = b.target, amt = b.amt, ts = b.ts, gb = b.gb, i = packInfo(b.i), n = b.note } })
+  send("BNTY", { b = { id = b.id, by = b.by, target = b.target, amt = b.amt, ts = b.ts, gb = b.gb, i = packInfo(b.i), n = b.note,
+    mw = b.mw, c = b.mw and b.cnt or nil, lt = b.mw and b.lts or nil } })
 end
 
 ---------------------------------------------------------------------------
@@ -291,7 +302,7 @@ function P.GuildChestUsed()
   local ws, used = P.WeekStart(), 0
   for _, b in pairs(P.bounties) do
     -- set this week and not withdrawn (an expired one was offered all the same)
-    if b.gb and (b.ts or 0) >= ws and (b.state ~= "off" or b.expired) then used = used + (tonumber(b.amt) or 0) end
+    if b.gb and not b.mw and (b.ts or 0) >= ws and (b.state ~= "off" or b.expired) then used = used + (tonumber(b.amt) or 0) end
   end
   -- triple bonuses are paid from the chest too
   for _, b in pairs(P.bounties) do
@@ -306,7 +317,9 @@ function P.CanGuildBounty() return G.IsManager() end
 -- Setting, adding, withdrawing
 ---------------------------------------------------------------------------
 -- may I put a bounty on this name? returns ok, reason text
-function P.CanPostOn(name, amt, guild)
+-- mw: a Most Wanted (officers; paid by the guild, outside the weekly chest)
+function P.CanPostOn(name, amt, guild, mw)
+  if mw then guild = true end
   name = tostring(name or ""):match("^%s*(.-)%s*$")
   if name == "" then return false, L.PVP_BNT_NONAME end
   if G.Resolve(name) then return false, L.PVP_BNT_GUILD:format(name) end
@@ -319,7 +332,8 @@ function P.CanPostOn(name, amt, guild)
   for _, b in pairs(P.bounties) do
     if b.tk == k then
       if P.BountyState(b) == "open" and (b.by == G.MyKey() or (guild and b.gb)) then return false, L.PVP_BNT_ALREADY:format(name) end
-      if b.state == "done" and now - (b.wts or 0) < pause then
+      if b.mw and P.BountyState(b) == "open" and mw then return false, L.PVP_BNT_ALREADY:format(name) end
+      if not mw and b.state == "done" and now - (b.wts or 0) < pause then
         return false, L.PVP_BNT_PAUSE:format(name, math.ceil((pause - (now - (b.wts or 0))) / 3600))
       end
     end
@@ -334,7 +348,7 @@ function P.CanPostOn(name, amt, guild)
   if guild then
     if not P.CanGuildBounty() then return false, L.PVP_BNT_NOTOFFICER end
     local used, limit = P.GuildChestUsed()
-    if used + amt > limit then return false, L.PVP_BNT_CHEST:format(math.max(0, limit - used), limit) end
+    if not mw and used + amt > limit then return false, L.PVP_BNT_CHEST:format(math.max(0, limit - used), limit) end
   else
     local me, open = G.MyKey(), 0
     for _, b in ipairs(P.OpenBounties()) do if b.by == me and not b.gb then open = open + 1 end end
@@ -345,17 +359,17 @@ function P.CanPostOn(name, amt, guild)
   return true
 end
 
--- opts: { guild = true } for a guild bounty, note = text (up to 200 characters)
+-- opts: { guild = true } for a guild bounty, mw = true for a Most Wanted, note = text (up to 200 characters)
 function P.PostBounty(name, amt, opts)
   opts = opts or {}
   if not C.CanSend() then U.Print(core.L.NOT_ACTIVE); return end
   name = tostring(name or ""):match("^%s*(.-)%s*$")
   amt = math.floor(tonumber(amt) or 0)
-  local ok, why = P.CanPostOn(name, amt, opts.guild)
+  local ok, why = P.CanPostOn(name, amt, opts.guild, opts.mw)
   if not ok then U.Print(why); return end
   local me = G.MyKey()
   local b = { id = U.NewId(), by = me, target = name, tk = tkey(name), amt = amt, ts = U.Now(), state = "open",
-    gb = opts.guild and 1 or nil, adds = {}, note = P.CleanNote(opts.note) }
+    gb = (opts.guild or opts.mw) and 1 or nil, mw = opts.mw and 1 or nil, cnt = opts.mw and 0 or nil, adds = {}, note = P.CleanNote(opts.note) }
   local seen = P.SeenInfo(name)
   if seen then mergeInfo(b, seen) end
   if not b.gb then
@@ -365,7 +379,8 @@ function P.PostBounty(name, amt, opts)
   P.bounties[b.id] = b
   remember(b)
   sendBounty(b)
-  U.Print((b.gb and L.PVP_BNT_SET_GUILD or L.PVP_BNT_SET):format(amt, name, days()))
+  if b.mw then U.Print(L.PVP_BNT_SET_MW:format(name, amt))
+  else U.Print((b.gb and L.PVP_BNT_SET_GUILD or L.PVP_BNT_SET):format(amt, name, days())) end
   fire("PVP_BOUNTY_NEW", b, true)
   refreshUI()
   return b
@@ -376,6 +391,7 @@ function P.AddToBounty(id, amt)
   local b = P.bounties[id]
   if not b or P.BountyState(b) ~= "open" then return end
   if b.test then U.Print("GEM: test bounty, nothing booked."); return end
+  if b.mw then U.Print(L.WNT_MW_NOADD); return end
   if not C.CanSend() then U.Print(core.L.NOT_ACTIVE); return end
   local me = G.MyKey()
   amt = math.floor(tonumber(amt) or 0)
@@ -397,6 +413,7 @@ end
 
 function P.CanCancel(b)
   if b and b.test then return false end
+  if b and b.mw then return P.BountyState(b) == "open" and P.CanGuildBounty() end
   if not b or b.by ~= G.MyKey() or P.BountyState(b) ~= "open" then return false end
   for k, a in pairs(b.adds or {}) do if k ~= b.by and (a or 0) > 0 then return false end end
   return true
@@ -423,7 +440,8 @@ function P.CancelBounty(id)
   refund(b, "back")
   remember(b)
   send("BNTYDEL", { id = id })
-  U.Print(L.PVP_BNT_CANCELLED:format(b.target, b.amt))
+  if b.mw then U.Print(L.PVP_BNT_MW_REMOVED:format(b.target))
+  else U.Print(L.PVP_BNT_CANCELLED:format(b.target, b.amt)) end
   fire("PVP_BOUNTY_OFF", b, "back")
   refreshUI()
 end
@@ -433,7 +451,7 @@ local function expire()
   local me, now = G.MyKey(), U.Now()
   if not C.CanSend() then return end
   for _, b in pairs(P.bounties) do
-    local late = now - (b.ts or 0) > days() * DAY + GRACE
+    local late = not b.mw and now - (b.ts or 0) > days() * DAY + GRACE
     if late and (b.state == "open" or (b.state == "off" and b.expired)) then
       if b.by == me and b.state == "open" then
         b.state = "off"; b.offts = now; b.expired = true
@@ -528,6 +546,16 @@ local function finishClaim(b)
   for _, x in ipairs(P.PublicEnemies and P.PublicEnemies() or {}) do if x.tk == b.tk then pe = 1 end end
   local e = bookPlus(mine, { note = b.target, bid = b.id, flag = "won", ch = b.by, n = #ws, pe = pe })
   if not e then return end
+  if b.mw then
+    P.CountMostWanted(b, pc.ts, ws)
+    b.myShare = mine
+    remember(b)
+    send("BNTYWON", { id = b.id, w = ws[1], ws = table.concat(ws, ","), ts = pc.ts, c = b.cnt })
+    P.Notice(L.PVP_BNT_MW_WON:format(b.target, mine, b.cnt or 1))
+    fire("PVP_BOUNTY_WON", b, true)
+    refreshUI()
+    return
+  end
   b.state = "done"; b.w = ws[1]; b.ws = ws; b.wts = pc.ts; b.myShare = mine
   b.rep = { n = 1, last = pc.ts, till = pc.ts + rule("bonusMin", 15) * 60, ws = ws }
   remember(b)
@@ -535,6 +563,19 @@ local function finishClaim(b)
   P.Notice(L.PVP_BNT_WON:format(mine, b.target, G.Display(b.by)))
   fire("PVP_BOUNTY_WON", b, true)
   refreshUI()
+end
+
+-- a kill of a Most Wanted: counted once (claims of one kill arrive from several
+-- members within seconds); returns true when it was new
+function P.CountMostWanted(b, ts, ws)
+  b.kts = b.kts or {}
+  for _, t in ipairs(b.kts) do if math.abs(t - ts) <= 30 then return false end end
+  b.kts[#b.kts + 1] = ts
+  table.sort(b.kts)
+  while #b.kts > 20 do table.remove(b.kts, 1) end
+  b.cnt = (b.cnt or 0) + 1
+  if not b.lts or ts > b.lts then b.lts = ts; b.lw = ws end
+  return true
 end
 
 local function claim(b, ts)
@@ -589,7 +630,11 @@ core.On("PVP_KILL", function(name, kind, source)
   end
   local now = U.Now()
   for _, b in ipairs(P.OpenBounties()) do
-    if b.tk == k and (b.by ~= me or b.gb) then claim(b, now) end
+    if b.tk == k and (b.by ~= me or b.gb) then
+      local again = P.MostWantedReady(b)
+      if again then U.Print(L.PVP_BNT_MW_PAUSE:format(b.target, date("%H:%M", again)))
+      else claim(b, now) end
+    end
   end
   -- a repeat kill of a bounty my group collected
   for _, b in pairs(P.bounties) do
@@ -752,19 +797,27 @@ end
 ---------------------------------------------------------------------------
 C.On("BNTY", function(data, from)
   local d = type(data.b) == "table" and data.b
-  if not d or type(d.id) ~= "string" or d.by ~= from or type(d.target) ~= "string" then return end
+  if not d or type(d.id) ~= "string" or type(d.target) ~= "string" or type(d.by) ~= "string" then return end
+  -- a Most Wanted is sent again by any officer while its poster is offline
+  if d.by ~= from and not (d.mw and G.IsManager(from)) then return end
   local amt = tonumber(d.amt)
   if not amt or amt < 1 or amt > P.BOUNTY_CAP then return end
   local b = P.bounties[d.id]
   if b then
     local changed = mergeInfo(b, d.i)
     if not b.note and d.n then b.note = P.CleanNote(d.n); changed = changed or b.note ~= nil end
+    if b.mw then
+      local c, lt = tonumber(d.c), tonumber(d.lt)
+      if c and c > (b.cnt or 0) then b.cnt = math.floor(c); changed = true end
+      if lt and lt > (b.lts or 0) then b.lts = lt; changed = true end
+    end
     if changed then remember(b); refreshUI() end
     return
   end
-  if d.gb and not G.IsManager(from) then return end
+  if (d.gb or d.mw) and not G.IsManager(from) then return end
   b = { id = d.id, by = from, target = d.target:sub(1, 48), tk = tkey(d.target), amt = math.floor(amt),
-        ts = tonumber(d.ts) or U.Now(), state = "open", gb = d.gb and 1 or nil, adds = {}, note = P.CleanNote(d.n) }
+        ts = tonumber(d.ts) or U.Now(), state = "open", gb = (d.gb or d.mw) and 1 or nil, adds = {}, note = P.CleanNote(d.n) }
+  if d.mw then b.mw = 1; b.cnt = math.max(0, math.floor(tonumber(d.c) or 0)); b.lts = tonumber(d.lt) end
   mergeInfo(b, d.i)
   P.bounties[b.id] = b
   remember(b)
@@ -808,7 +861,7 @@ end)
 
 C.On("BNTYDEL", function(data, from)
   local b = type(data.id) == "string" and P.bounties[data.id]
-  if not b or b.by ~= from then return end
+  if not b or (b.by ~= from and not (b.mw and G.IsManager(from))) then return end
   if b.state == "open" then
     b.state = "off"; b.offts = U.Now(); b.expired = data.exp and true or nil
     remember(b)
@@ -849,6 +902,21 @@ C.On("BNTYWON", function(data, from)
   local fromIn = false
   for _, k in ipairs(ws) do if k == from then fromIn = true end end
   if not fromIn then return end
+  if b.mw then
+    if b.state ~= "open" or ts < (b.ts or 0) then return end
+    local new = P.CountMostWanted(b, ts, ws)
+    local c = tonumber(data.c)
+    if c and c > (b.cnt or 0) then b.cnt = math.floor(c) end
+    remember(b)
+    if new and b.by == G.MyKey() and core.Notices then
+      local names = {}
+      for _, k in ipairs(ws) do names[#names + 1] = G.Display(k) end
+      core.Notices.Add({ key = "bnty:" .. b.id .. ":" .. ts, group = L.TAB_PVP, text = L.PVP_BNT_MW_PAID:format(table.concat(names, ", "), b.target, b.cnt or 1), view = "pvp" })
+    end
+    fire("PVP_BOUNTY_WON", b, false)
+    refreshUI()
+    return
+  end
   if ts - b.ts > days() * DAY + 60 then return end          -- killed after it ran out
   local me = G.MyKey()
   if b.state == "done" then
@@ -945,7 +1013,9 @@ local function load()
     end
   end
   for id, b in pairs(c) do
-    if now - (b.ts or 0) > 30 * DAY then c[id] = nil
+    local age = now - (b.ts or 0)
+    if b.mw then age = (b.state == "open") and 0 or (now - (b.offts or b.ts or 0)) end
+    if age > 30 * DAY then c[id] = nil
     else
       b.adds = b.adds or {}
       if not P.bounties[id] then P.bounties[id] = b end
@@ -959,12 +1029,21 @@ end
 local function resend()
   if core.demo or not C.CanSend() then return end
   local me, now = G.MyKey(), U.Now()
+  local officer = G.IsManager()
   for _, b in pairs(P.bounties) do
-    if b.by == me and P.BountyState(b) == "open" then sendBounty(b)
+    local keeper = b.by == me
+    if b.mw and not keeper and officer then
+      local r = G.roster[b.by]
+      keeper = not (r and r.online)            -- the poster is away: an officer keeps it alive
+    end
+    if b.mw then
+      if keeper and P.BountyState(b) == "open" then sendBounty(b)
+      elseif keeper and b.state == "off" and now - (b.offts or 0) < 30 * DAY then send("BNTYDEL", { id = b.id }) end
+    elseif b.by == me and P.BountyState(b) == "open" then sendBounty(b)
     elseif b.by == me and b.state == "off" and now - (b.offts or 0) < 14 * DAY then send("BNTYDEL", { id = b.id, exp = b.expired and 1 or nil })
     end
     if P.BountyState(b) == "open" and b.adds and b.adds[me] then send("BNTYADD", { id = b.id, a = b.adds[me] }) end
-    if b.state == "done" and b.myShare and now - (b.wts or 0) < 14 * DAY then
+    if not b.mw and b.state == "done" and b.myShare and now - (b.wts or 0) < 14 * DAY then
       if b.by ~= me then sendBounty(b) end   -- ignored unless sent by the poster; harmless
       send("BNTYWON", { id = b.id, w = b.w, ws = table.concat(b.ws or { b.w }, ","), ts = b.wts })
     end

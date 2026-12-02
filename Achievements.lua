@@ -150,7 +150,11 @@ local function contrib(a, e, events, seen)
 end
 A.Contrib = contrib
 
-function A.Dirty() cache = nil; if ns.GuildAch then ns.GuildAch.Dirty() end end
+-- 1.0.1: Dirty = the data were replaced (persons, demo, modules): work out
+-- again on the next read. Check = new ledger entries: the old result is kept
+-- until one recalculation per burst (A.Earned schedules it), see A.Earned.
+local stale, cacheSeason
+function A.Dirty() cache = nil; stale = nil; if ns.GuildAch then ns.GuildAch.Dirty() end end
 
 -- onlyWho: work out the achievements of one person only (the plaque check)
 local function compute(onlyWho)
@@ -246,8 +250,25 @@ local function compute(onlyWho)
 end
 
 -- { [key] = { { id, ts, pts, def } } }
+local function recompute()
+  local t0 = ns.Perf.Start()
+  cache = ns.Persons.ByPerson(compute()); cacheAt = GetTime(); stale = nil
+  cacheSeason = ns.Points.SeasonStart()
+  ns.Perf.Stop("ach compute", t0)
+end
+
 function A.Earned()
-  if not cache or (GetTime() - (cacheAt or 0)) > 30 then cache = ns.Persons.ByPerson(compute()); cacheAt = GetTime() end
+  -- a new season, or a long time since (safety): work out now
+  if not cache or cacheSeason ~= ns.Points.SeasonStart() or (GetTime() - (cacheAt or 0)) > 600 then
+    recompute()
+  elseif stale and not ns.Pending("gemAchRecalc") then
+    -- new entries: once for a whole burst, then the window shows the result
+    ns.Schedule("gemAchRecalc", 0.5, function()
+      if not stale then return end
+      recompute()
+      if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+    end)
+  end
   return cache
 end
 
@@ -304,8 +325,17 @@ end
 ---------------------------------------------------------------------------
 -- Plaque for the player's own new achievements
 ---------------------------------------------------------------------------
+-- events changed (ended, results, updated): both results are worked out again
+-- once, lazily (they count participations and event types)
+local function eventsChanged()
+  stale = true
+  if ns.GuildAch and ns.GuildAch.MarkStale then ns.GuildAch.MarkStale() end
+end
+for _, ev in ipairs({ "EVENT_ENDED", "EVENT_RESULTS", "EVENT_UPDATED", "EVENT_CANCELLED" }) do ns.On(ev, eventsChanged) end
+
 function A.Check()
-  cache = nil
+  stale = true
+  ns.Perf.Count("ach check")
   if ns.GuildAch then ns.GuildAch.Check() end
   if ns.demo then return end
   ns.Schedule("gemAchCheck", 1, function()
@@ -317,7 +347,9 @@ function A.Check()
     ns.char.seenAch[sk] = seen
     local fresh = {}
     -- only the own person (fast; the full table is worked out for the pages)
+    local t0 = ns.Perf.Start()
     local mine = ns.Persons.ByPerson(compute(ns.Persons.MainOf(G.MyKey())))[G.MyKey()]
+    ns.Perf.Stop("ach own", t0)
     for _, e in ipairs(mine or {}) do
       local k = e.id .. ":" .. (e.def.repeatable and tostring(e.ts)
         or (e.def.scope == "season" and tostring(ns.Points.SeasonStart()) or "0"))

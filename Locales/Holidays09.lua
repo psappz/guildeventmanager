@@ -1,7 +1,6 @@
 local ADDON, ns = ...
 -- Strings of holidays and module areas (0.9), all six languages
 ns.AddLocale("enUS", {
-  HOL_OPENS = "from %s (%s)",
   TYPE_CLOSED = "This event type is not available right now (area locked or holiday not running).",
   AREA_ONLY_GM = "Only the guild master unlocks the areas of a module.",
   AREA_PVP = "PvP",
@@ -12,7 +11,6 @@ ns.AddLocale("enUS", {
   AREA_LOCKED_HINT = "Locked by the guild master (Settings > Modules).",
 })
 ns.AddLocale("deDE", {
-  HOL_OPENS = "ab %s (%s)",
   TYPE_CLOSED = "Diese Event-Art ist gerade nicht verfügbar (Bereich gesperrt oder Feiertag läuft nicht).",
   AREA_ONLY_GM = "Nur der Gildenmeister schaltet die Bereiche eines Moduls frei.",
   AREA_PVP = "PvP",
@@ -23,7 +21,6 @@ ns.AddLocale("deDE", {
   AREA_LOCKED_HINT = "Vom Gildenmeister gesperrt (Einstellungen > Module).",
 })
 ns.AddLocale("frFR", {
-  HOL_OPENS = "dès le %s (%s)",
   TYPE_CLOSED = "Ce type d'évènement n'est pas disponible pour l'instant (domaine verrouillé ou fête pas en cours).",
   AREA_ONLY_GM = "Seul le maître de guilde déverrouille les domaines d'un module.",
   AREA_PVP = "JcJ",
@@ -34,7 +31,6 @@ ns.AddLocale("frFR", {
   AREA_LOCKED_HINT = "Verrouillé par le maître de guilde (Paramètres > Modules).",
 })
 ns.AddLocale("esES", {
-  HOL_OPENS = "desde el %s (%s)",
   TYPE_CLOSED = "Este tipo de evento no está disponible ahora (área bloqueada o la festividad no está en curso).",
   AREA_ONLY_GM = "Solo el maestro de hermandad desbloquea las áreas de un módulo.",
   AREA_PVP = "JcJ",
@@ -45,7 +41,6 @@ ns.AddLocale("esES", {
   AREA_LOCKED_HINT = "Bloqueado por el maestro de hermandad (Ajustes > Módulos).",
 })
 ns.AddLocale("itIT", {
-  HOL_OPENS = "dal %s (%s)",
   TYPE_CLOSED = "Questo tipo di evento ora non è disponibile (area bloccata o festività non in corso).",
   AREA_ONLY_GM = "Solo il maestro di gilda sblocca le aree di un modulo.",
   AREA_PVP = "PvP",
@@ -56,7 +51,6 @@ ns.AddLocale("itIT", {
   AREA_LOCKED_HINT = "Bloccato dal maestro di gilda (Impostazioni > Moduli).",
 })
 ns.AddLocale("ptBR", {
-  HOL_OPENS = "a partir de %s (%s)",
   TYPE_CLOSED = "Este tipo de evento não está disponível agora (área bloqueada ou feriado fora do período).",
   AREA_ONLY_GM = "Só o mestre da guilda desbloqueia as áreas de um módulo.",
   AREA_PVP = "JxJ",

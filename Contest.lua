@@ -68,16 +68,16 @@ end
 
 -- the own raid / group right now: { r = raid or party leader key, s = subgroup }
 local myGroup
+-- (Game.lua loads after this file, but always before the first contest asks)
+local function name(n) n = ns.Game.Str(n); return n and G.Key(n) or nil end
 function CT.MyGroup()
-  local GW = ns.Game
-  local call_ = GW and GW.Call or function(fn, ...) local ok, a, b, c = pcall(fn, ...); if ok then return a, b, c end end
-  local function name(n) n = GW and GW.Str(n) or n; return n and G.Key(n) or nil end
+  local call_, str = ns.Game.Call, ns.Game.Str
   if call_(IsInRaid) then
-    local me = GW and GW.Str(call_(UnitName, "player"))
+    local me = str(call_(UnitName, "player"))
     local lead, sub
     for i = 1, 40 do
       local n, rank, s = call_(GetRaidRosterInfo, i)
-      n = GW and GW.Str(n) or n
+      n = str(n)
       if n then
         local self_ = me and (n == me or n:match("^([^%-]+)") == me)
         if rank == 2 then lead = self_ and G.MyKey() or name(n) end

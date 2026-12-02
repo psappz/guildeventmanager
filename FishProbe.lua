@@ -48,7 +48,7 @@ end
 
 -- Chat and unit values can be "secret" during events and in combat: they may
 -- not be measured, cut or joined. Such a value is written as "<secret>".
-local function secretV(v) return issecretvalue and issecretvalue(v) or false end
+local secretV = U.IsSecret
 local function sv(v)
   if secretV(v) then return "<secret>" end
   local ok, t = pcall(tostring, v)
@@ -243,13 +243,17 @@ end
 
 f:SetScript("OnEvent", function(...) ns.SafeCall("fishprobe", onEvent, ...) end)
 
--- auto start: Sunday 13:30–17:30 server time in Stranglethorn Vale; auto stop after 4 h
-local ticker = CreateFrame("Frame")
-local acc = 0
-ticker:SetScript("OnUpdate", function(_, dt)
-  acc = acc + dt
-  if acc < 30 then return end
-  acc = 0
+-- auto start: Sunday 13:30–17:30 server time in Stranglethorn Vale, only for a
+-- leader of a guild fishing event of that day (1.1; before: everyone); auto stop
+-- after 4 h. Anyone can still start it by hand: /gem debug probe fish on
+local function leadsFishing()
+  local now = U.Now()
+  for _, e in ipairs(ns.Events.List(function(e) return e.type == "fish_guild" and e.status ~= "cancelled" end)) do
+    if ns.Events.IsLeader(e) and math.abs((e.start or 0) - now) < 6 * 3600 then return true end
+  end
+  return false
+end
+local function tick()
   if not ns.db then return end
   if rec then
     if serverNow() - (rec.server or 0) > 4 * 3600 then FP.Stop() end
@@ -261,10 +265,12 @@ ticker:SetScript("OnUpdate", function(_, dt)
   local last = log and log.server or 0
   -- a fresh log once per tournament, or go on with today's log after a /reload
   local goOn = log and not log.stopped and serverNow() - last < 4 * 3600
-  if w == 1 and mins >= 13 * 60 + 30 and mins <= 17 * 60 + 30 and inSTV() and (goOn or serverNow() - last > 6 * 3600) then
+  if w == 1 and mins >= 13 * 60 + 30 and mins <= 17 * 60 + 30 and inSTV() and (goOn or (serverNow() - last > 6 * 3600 and leadsFishing())) then
     FP.Start(true)
   end
-end)
+end
+-- every 30 seconds (1.1: a timer instead of an OnUpdate in every frame)
+if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(30, function() ns.SafeCall("fishprobe", tick) end) end
 
 -- /gem debug probe [fish [on|off|show]]
 local plain = ns.SlashExt.probe

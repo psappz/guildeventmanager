@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: GuildEventManager Fishing
+## Notes: Fishing contests for GuildEventManager: guild scoring at the Stranglethorn Fishing Extravaganza, fishing PvP teams and Anglergeddon.
+## Author: psappz
+## Version: 1.1.0
+## Dependencies: GuildEventManager
+## LoadOnDemand: 1
+## X-License: MIT
+## IconTexture: Interface\AddOns\GuildEventManager_Fishing\Media\icon
+
+Locales.lua
+Fishing.lua

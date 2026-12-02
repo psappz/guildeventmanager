@@ -133,12 +133,3 @@ function H.TypeOpen(t)
   if not i then return true end
   return i.active or i.soon
 end
-
--- "from 16.12." for a closed type
-function H.OpensText(t)
-  local i = t and t.holiday and H.Info(t.holiday)
-  if not i then return nil end
-  local d = H.defs[t.holiday]
-  local lead = (tonumber(d.lead) or 14) * 86400
-  return ns.L.HOL_OPENS:format(date("%d.%m.", i.start - lead), i.name)
-end

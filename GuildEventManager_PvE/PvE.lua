@@ -71,16 +71,6 @@ function R.BossOrder(t)
   return out
 end
 function R.BossName(t, i) return t and t.bosses[i] or "?" end
--- position of a boss in the guild's order (1 = first)
-function R.BossPos(t, i)
-  for pos, j in ipairs(R.BossOrder(t)) do if j == i then return pos end end
-  return i
-end
-function R.Bosses(t)
-  local out = {}
-  for _, i in ipairs(R.BossOrder(t)) do out[#out + 1] = R.BossName(t, i) end
-  return out
-end
 function R.SetBossOrder(t, order)
   core.Profile.Update(function(pr)
     pr.pve = pr.pve or {}

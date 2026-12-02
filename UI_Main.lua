@@ -650,10 +650,21 @@ local function refreshChrome()
   win.help:SetCount((ns.UIHelp and ns.UIHelp.NeedsActivation()) and 1 or 0)
 end
 
+local doRefresh
+-- 1.0.1: one job function (no closure per call), timed for /gem debug perf
+local function refreshJob()
+  if not win:IsShown() then return end
+  local t0 = ns.Perf.Start()
+  doRefresh()
+  ns.Perf.Stop("ui refresh", t0)
+end
+
 function UI.Refresh()
   if not win or not win:IsShown() then return end
-  ns.Schedule("gemUIRefresh", 0.05, function()
-    if not win:IsShown() then return end
+  ns.Schedule("gemUIRefresh", 0.05, refreshJob)
+end
+
+doRefresh = function()
     local season = date("%d.%m.", ns.Points.SeasonStart()) .. " – " .. date("%d.%m.", ns.Points.SeasonEnd() - 1)
     applyPreview()
     win.title:SetText(G.InGuild() and ((G.Name() or "?") .. (ns.preview and ("  " .. U.Color(U.WARN, ns.L.PREVIEW_TAG)) or "")) or "GuildEventManager")
@@ -697,7 +708,6 @@ function UI.Refresh()
     end
     p:Show()
     v.refresh(p)
-  end)
 end
 
 -- Section heading with a thin line

@@ -255,7 +255,9 @@ function S.LeadPersons()
   for k, r in pairs(G.roster) do
     local m = ns.Persons and ns.Persons.MainOf(k) or k
     local mr = G.roster[m]
-    if mr and not seen[m] and G.IsLeadRank(mr.rankIndex) then seen[m] = true; out[#out + 1] = m end
+    -- 1.1: a character in a twink rank is somebody's twink, never a person of
+    -- its own here (even before anybody linked it)
+    if mr and not seen[m] and G.IsLeadRank(mr.rankIndex) and not (ns.Persons and ns.Persons.InTwinkRank(m)) then seen[m] = true; out[#out + 1] = m end
   end
   table.sort(out, function(a, b)
     local ra, rb = G.roster[a].rankIndex or 99, G.roster[b].rankIndex or 99

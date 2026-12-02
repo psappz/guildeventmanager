@@ -14,7 +14,7 @@ function X.Add(id, fn)
   X.sections[#X.sections + 1] = { id = id, fn = fn }
 end
 
-local function secret(v) return issecretvalue and issecretvalue(v) or false end
+local secret = ns.U.IsSecret
 
 -- one value in one line, tables flat ("k=v, k=v"), nested tables shortened
 function X.Val(v, depth)

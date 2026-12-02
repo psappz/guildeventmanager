@@ -17,23 +17,6 @@ end
 
 function U.Timestamp() return date("%Y-%m-%d %H:%M:%S") end
 
--- Calls fn safely and returns its first result (nil on error or when fn is missing).
-function U.Try(fn, ...)
-  if type(fn) ~= "function" then return nil end
-  local ok, a, b, c = pcall(fn, ...)
-  if ok then return a, b, c end
-  return nil
-end
-
--- Like U.Try, but returns all results (nothing on error).
-local function dropStatus(ok, ...)
-  if ok then return ... end
-end
-function U.TryAll(fn, ...)
-  if type(fn) ~= "function" then return end
-  return dropStatus(pcall(fn, ...))
-end
-
 -- Scope of the storage keys: region, plus "-HC" on hardcore. Forever has no
 -- realms; names of guilds and characters are unique per region and ruleset.
 -- (A ruleset query does not exist; GetRealmName is empty on Forever.)
@@ -146,7 +129,10 @@ ticker:SetScript("OnUpdate", function(self)
 end)
 
 function ns.Schedule(name, delay, fn)
-  due[name] = { at = GetTime() + delay, fn = fn }
+  -- 1.0.1: a pending job is updated in place (no new table per debounce)
+  local j = due[name]
+  if j then j.at = GetTime() + delay; j.fn = fn
+  else due[name] = { at = GetTime() + delay, fn = fn } end
   ticker:Show()
 end
 

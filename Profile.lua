@@ -23,7 +23,6 @@ P.DEFAULTS = {
   purgeOn = true,           -- suggest removing persons offline purgeDays (0.9)
   purgeDays = 90,
   leadRanks = { 1 },        -- guild leadership besides the guild master (rank indexes); only the GM changes it
-  bankChars = {},           -- bank characters: { key = true }, ranks and purge leave them alone
   managerCap = 100,         -- most GP per entry a manager may book without the guild master (0 = no limit)
   season = "month",         -- "2weeks" | "month" | "quarter"
   pts = { participate = 10, goal = 5, lead = 15, leadMin = 5 },

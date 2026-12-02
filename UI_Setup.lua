@@ -451,20 +451,18 @@ build[7] = function(f)
   for i, m in ipairs(SU.MODULES) do
     local r = CreateFrame("Frame", nil, f); r:SetHeight(28)
     r:SetPoint("TOPLEFT", f.x, "BOTTOMLEFT", 0, -14 - (i - 1) * 30); r:SetPoint("RIGHT", 0, 0)
-    r.n = W.Text(r, 12, "title"); r.n:SetPoint("LEFT", 0, 0); r.n:SetWidth(170); r.n:SetJustifyH("LEFT"); r.n:SetText(modName(m))
-    r.s = W.Text(r, 11, "muted"); r.s:SetPoint("LEFT", 180, 0)
-    r.b = btn(r, L.SU_7_LINK, false, 140); r.b:SetPoint("RIGHT", 0, 0)
-    r.b:SetScript("OnClick", function() copyLink(SU.CF .. m[2]) end)
+    -- 1.1: every module comes with GuildEventManager; the guild master switches it on
+    r.c = W.Check(r, modName(m), function(_, on) ns.Bundled.SetEnabled(m[1], on); SU.Refresh() end)
+    r.c:SetPoint("LEFT", 2, 0)
+    r.s = W.Text(r, 11, "muted"); r.s:SetPoint("LEFT", 200, 0); r.s:SetPoint("RIGHT", 0, 0); r.s:SetJustifyH("LEFT")
+    r.s:SetText(L[m[4] .. "_X"] or "")
     f.rows[i] = r
   end
+  f.h = text(f, 11, "muted"); f.h:SetPoint("TOPLEFT", f.x, "BOTTOMLEFT", 0, -14 - #SU.MODULES * 30 - 8); f.h:SetPoint("RIGHT", 0, 0)
+  f.h:SetText(L.SU_7_HINT)
 end
 refresh[7] = function(f)
-  local th = T.Current()
-  for i, m in ipairs(SU.MODULES) do
-    local on = ns.Modules.Installed(m[1])
-    f.rows[i].s:SetText(on and U.Color(T.Hex(th.good), L.SU_7_ON) or L.SU_7_OFF)
-    f.rows[i].b:SetShown(not on)
-  end
+  for i, m in ipairs(SU.MODULES) do f.rows[i].c:SetChecked(ns.Bundled.Enabled(m[1])) end
 end
 
 ---------------------------------------------------------------------------
@@ -473,17 +471,13 @@ end
 function SU.DiscordText()
   local guild = G.Name() or "?"
   local out = { L.SU_D_HEAD:format(guild), "", L.SU_D_HOW, L.SU_D_S1:format(SU.CF .. "guildeventmanager") }
-  local n = 2
+  -- 1.1: the modules are part of the download; name the ones the guild uses
   local mods = {}
   for _, m in ipairs(SU.MODULES) do
-    if ns.Modules.Installed(m[1]) then mods[#mods + 1] = "   " .. m[3] .. " " .. modName(m) .. " – " .. SU.CF .. m[2] end
+    if ns.Bundled.Enabled(m[1]) then mods[#mods + 1] = m[3] .. " " .. modName(m) end
   end
-  if #mods > 0 then
-    out[#out + 1] = L.SU_D_MODS:format(n)
-    for _, l in ipairs(mods) do out[#out + 1] = l end
-    n = n + 1
-  end
-  out[#out + 1] = L.SU_D_LAST:format(n)
+  if #mods > 0 then out[#out + 1] = L.SU_D_MODS:format(table.concat(mods, " · ")) end
+  out[#out + 1] = L.SU_D_LAST:format(2)
   out[#out + 1] = ""
   out[#out + 1] = L.SU_D_WHAT
   out[#out + 1] = L.SU_D_TAIL:format(G.Display(G.MyKey()) or "?")

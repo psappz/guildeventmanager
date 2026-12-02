@@ -11,11 +11,19 @@ local function title(id)
   local info = K.Info(id)
   local def = ns.Modules.modules[id]
   if def then return def.name or (def.nameKey and L[def.nameKey]) or id end
-  return info and info.name or id
+  if info and info.name then return info.name end
+  return ns.Bundled and ns.Bundled.Is(id) and ns.Bundled.Name(id) or id
 end
 
 local function statusText(id)
   if K.IsCore(id) then return U.Color("ff6fbf73", L.MOD_CORE_TAG) end
+  -- 1.1: modules that come with GuildEventManager
+  local B = ns.Bundled
+  if B and B.Is(id) then
+    if B.Enabled(id) then return U.Color("ff6fbf73", L.BM_STATE_ON) end
+    if B.Loaded(id) then return U.Color(U.WARN, L.BM_STATE_RELOAD) end
+    return U.Color("ff9a8f80", L.BM_STATE_OFF)
+  end
   if ns.Modules.Installed(id) then return U.Color("ff6fbf73", L.MOD_INSTALLED) end
   return U.Color(U.WARN, L.MOD_NOT_INSTALLED)
 end
@@ -87,6 +95,7 @@ local function ids()
   local function add(id) if id and not seen[id] then seen[id] = true; list[#list + 1] = id end end
   for _, id in ipairs(ns.Modules.order or {}) do if id ~= "core" then add(id) end end
   for id in pairs(K.List()) do add(id) end
+  for _, m in ipairs(ns.Bundled and ns.Bundled.LIST or {}) do add(m.id) end
   table.sort(list, function(a, b)
     local ca, cb = K.IsCore(a), K.IsCore(b)
     if ca ~= cb then return ca end
@@ -116,6 +125,8 @@ local function build(p)
     r.remove:SetScript("OnClick", function()
       W.Dialog({ text = L.MOD_REMOVE_Q:format(title(r.id)), onAccept = function() K.Remove(r.id) end })
     end)
+    -- 1.1: modules that come with GuildEventManager: the guild master switches them on
+    r.guildOn = W.Check(r, L.BM_ON_GUILD, function(_, on) ns.Bundled.SetEnabled(r.id, on) end)
     -- 0.9: areas of the module (guild master unlocks them)
     r.areaLabel = W.Text(r, 10, "muted"); r.areaLabel:SetPoint("TOPLEFT", r.state, "BOTTOMLEFT", 0, -8)
     r.areaChecks = {}
@@ -139,7 +150,15 @@ local function refresh(p)
     local optional = not K.IsCore(id)
     r.toggle:SetShown(optional)
     if optional then r.toggle:SetChecked(K.IsInterested(id)) end
-    r.remove:SetShown(mgr and optional and info ~= nil)
+    local bundled = ns.Bundled and ns.Bundled.Is(id)
+    r.remove:SetShown(mgr and optional and info ~= nil and not bundled)
+    r.guildOn:SetShown(bundled and G.IsLeader() or false)
+    if bundled then
+      r.guildOn:SetChecked(ns.Bundled.Enabled(id))
+      r.guildOn:ClearAllPoints(); r.guildOn:SetPoint("TOPLEFT", r.state, "TOPRIGHT", 16, 0)
+    end
+    r.info:SetShown(ns.Modules.Installed(id) or info ~= nil)
+    if bundled and not ns.Bundled.Enabled(id) then r.toggle:Hide() end
     if r.remove:IsShown() then r.toggle:ClearAllPoints(); r.toggle:SetPoint("RIGHT", r.remove, "LEFT", -110, 0)
     else r.toggle:ClearAllPoints(); r.toggle:SetPoint("RIGHT", r.info, "LEFT", -110, 0) end
     -- areas: the guild master ticks, everybody else reads

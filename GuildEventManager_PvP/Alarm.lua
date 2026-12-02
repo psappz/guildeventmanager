@@ -267,6 +267,14 @@ end)
 ---------------------------------------------------------------------------
 -- Targets of group members (the nameplates, target and mouseover come from Detect.lua)
 ---------------------------------------------------------------------------
+local groupTargets = {}   -- unit token -> "<unit>target" or false
+local function groupTarget(t)
+  if P.IsEnemyPlayer(t) then
+    local name = P.UnitNameOf(t)
+    if name then P.CheckWanted(t, name) end
+  end
+end
+
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -277,14 +285,15 @@ f:SetScript("OnEvent", function(self, event, unit)
     if pendingSync then core.SafeCall("pvpAlarmSync", syncTarget) end
     return
   end
-  if event == "UNIT_TARGET" and type(unit) == "string" and (unit:find("^party%d") or unit:find("^raid%d")) then
-    local t = unit .. "target"
-    core.SafeCall("pvpAlarmGroup", function()
-      if P.IsEnemyPlayer(t) then
-        local name = P.UnitNameOf(t)
-        if name then P.CheckWanted(t, name) end
-      end
-    end)
+  if event == "UNIT_TARGET" and type(unit) == "string" then
+    core.Perf.Event(event)
+    -- 1.0.1: "<unit>target" once per unit token, no closure per event
+    local t = groupTargets[unit]
+    if t == nil then
+      t = (unit:find("^party%d") or unit:find("^raid%d")) and (unit .. "target") or false
+      groupTargets[unit] = t
+    end
+    if t then core.SafeCall("pvpAlarmGroup", groupTarget, t) end
   end
 end)
 

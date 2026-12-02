@@ -11,6 +11,7 @@ local L = P.L
 local ROW = 22
 local DAY = 86400
 local state = { idx = 1, auto = true, sort = "total", dir = -1, last = 0 }
+local stateText                 -- defined below, used by the carousel caption
 
 local function carouselList()
   local list = P.OpenBounties()
@@ -76,7 +77,16 @@ function P.OpenBountyDetail(id)
     if (a or 0) > 0 then lines[#lines + 1] = "   + " .. G.Display(k) .. ": " .. a .. " " .. P.GPTag() end
   end
   if i.st then lines[#lines + 1] = L.WNT_D_SEEN:format(P.WantedWhen(i.st), (i.sz and i.sz ~= "" and (i.sz .. ", ") or "") .. (i.z or "?")) end
-  if st == "open" then lines[#lines + 1] = L.WNT_D_UNTIL:format(date("%d.%m. %H:%M", P.BountyEnds(b))) end
+  if b.mw then
+    lines[#lines + 1] = U.Color(U.GOLD, L.WNT_D_MW:format(b.cnt or 0))
+    if b.lw and b.lts then
+      local names = {}
+      for _, k in ipairs(b.lw) do names[#names + 1] = G.Display(k) end
+      lines[#lines + 1] = L.WNT_D_MW_LAST:format(table.concat(names, ", "), date("%d.%m. %H:%M", b.lts))
+    end
+    local again = P.MostWantedReady(b)
+    if again then lines[#lines + 1] = L.WNT_D_MW_PAUSE:format(date("%H:%M", again)) end
+  elseif st == "open" then lines[#lines + 1] = L.WNT_D_UNTIL:format(date("%d.%m. %H:%M", P.BountyEnds(b))) end
   if st == "done" then
     local names = {}
     for _, k in ipairs(b.ws or { b.w }) do names[#names + 1] = G.Display(k) end
@@ -91,23 +101,27 @@ function P.OpenBountyDetail(id)
   d.info:SetText(table.concat(lines, "\n"))
   -- actions
   local open = st == "open"
+  local canAdd = open and not b.mw          -- a Most Wanted is paid by the guild
   local me = G.MyKey()
   local mine = (b.adds and b.adds[me] or 0) + ((b.by == me and not b.gb) and b.amt or 0)
   d.addHead:ClearAllPoints(); d.addHead:SetPoint("TOPLEFT", d.info, "BOTTOMLEFT", 0, -16)
   for n, btn in ipairs(d.adds) do
     btn:ClearAllPoints()
     btn:SetPoint("TOPLEFT", d.addHead, "BOTTOMLEFT", (n - 1) * 72, -6)
-    btn:SetShown(open)
-    btn:SetEnabled(open and mine < P.BOUNTY_CAP and P.MyGP() >= btn.amt)
+    btn:SetShown(canAdd)
+    btn:SetEnabled(canAdd and mine < P.BOUNTY_CAP and P.MyGP() >= btn.amt)
     btn:SetScript("OnClick", function() if P.AddToBounty(b.id, btn.amt) then P.OpenBountyDetail(b.id) end end)
   end
-  d.addHead:SetShown(open)
+  d.addHead:SetShown(canAdd)
   d.addHint:ClearAllPoints(); d.addHint:SetPoint("TOPLEFT", d.adds[1], "BOTTOMLEFT", 0, -6); d.addHint:SetPoint("RIGHT", d, "RIGHT", -12, 0)
-  d.addHint:SetText(open and L.WNT_ADD_HINT:format(mine, P.BOUNTY_CAP, P.GPTag()) or "")
+  d.addHint:SetText(canAdd and L.WNT_ADD_HINT:format(mine, P.BOUNTY_CAP, P.GPTag()) or "")
   d.cancel:ClearAllPoints(); d.cancel:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 12 + 300 + 14, 12)
   d.cancel:SetShown(P.CanCancel(b))
+  W.SetLabel(d.cancel, b.mw and L.PVP_BNT_MW_REMOVE or L.PVP_BNT_CANCEL)
+  d.cancel:SetWidth(d.cancel.label:GetStringWidth() + 24)
   d.cancel:SetScript("OnClick", function()
-    W.Dialog({ text = L.PVP_BNT_CANCEL_Q:format(b.target, b.amt), accept = L.PVP_BNT_CANCEL, onAccept = function()
+    local q = b.mw and L.PVP_BNT_MW_REMOVE_Q:format(b.target) or L.PVP_BNT_CANCEL_Q:format(b.target, b.amt)
+    W.Dialog({ text = q, accept = b.mw and L.PVP_BNT_MW_REMOVE or L.PVP_BNT_CANCEL, onAccept = function()
       P.CancelBounty(b.id); d:Hide()
     end })
   end)
@@ -168,6 +182,7 @@ local function buildCreate()
   c.minus = W.Button(c, "−", false, 22); c.minus:SetWidth(26)
   c.plus = W.Button(c, "+", false, 22); c.plus:SetWidth(26)
   c.guild = W.Check(c, L.WNT_C_GUILD, function() c:Validate() end)
+  c.mw = W.Check(c, L.WNT_C_MW, function() c:Validate() end)
   c.noteL = W.Text(c, 10, "muted"); c.noteL:SetText(L.WNT_C_NOTE)
   c.noteN = W.Text(c, 10, "muted"); c.noteN:SetJustifyH("RIGHT")
   c.note = W.Edit(c, 412, 46, true); c.note:SetMaxLetters(P.NOTE_MAX)
@@ -185,8 +200,10 @@ local function buildCreate()
 
   function c:Validate()
     local name, amt = self.name:GetText() or "", tonumber(self.amt:GetText()) or 0
-    local guild = self.guild:IsShown() and self.guild:GetChecked()
-    local ok, why = P.CanPostOn(name, amt, guild)
+    local mw = self.mw:IsShown() and self.mw:GetChecked() and true or false
+    local guild = mw or (self.guild:IsShown() and self.guild:GetChecked())
+    self.guild:SetEnabled(not mw)
+    local ok, why = P.CanPostOn(name, amt, guild, mw)
     local th = T.Current()
     if ok then
       local i = P.SeenInfo(name)
@@ -196,7 +213,9 @@ local function buildCreate()
         if i.r then bits[#bits + 1] = i.r end
         if i.cl then bits[#bits + 1] = i.cl end
       else bits[#bits + 1] = L.WNT_C_UNKNOWN end
-      self.msg:SetText(table.concat(bits, " · ") .. "\n" .. (guild and L.WNT_C_GUILD_HINT or L.WNT_C_PAY_HINT:format(P.MyGP(), P.GPTag())))
+      local hint = mw and L.WNT_C_MW_HINT:format(amt, P.GPTag(), math.floor(tonumber(P.Rules().bountyPause) or 6))
+        or (guild and L.WNT_C_GUILD_HINT or L.WNT_C_PAY_HINT:format(P.MyGP(), P.GPTag()))
+      self.msg:SetText(table.concat(bits, " · ") .. "\n" .. hint)
       W.Color(self.msg, "muted")
     else
       self.msg:SetText(name ~= "" and why or "")
@@ -225,8 +244,9 @@ local function buildCreate()
     U.Print(L.PVP_BNT_NOTARGET)
   end)
   c.ok:SetScript("OnClick", function()
-    local guild = c.guild:IsShown() and c.guild:GetChecked()
-    if P.PostBounty(c.name:GetText(), tonumber(c.amt:GetText()), { guild = guild, note = c.note:GetText() }) then c:Hide() end
+    local mw = c.mw:IsShown() and c.mw:GetChecked() and true or nil
+    local guild = mw or (c.guild:IsShown() and c.guild:GetChecked())
+    if P.PostBounty(c.name:GetText(), tonumber(c.amt:GetText()), { guild = guild, mw = mw, note = c.note:GetText() }) then c:Hide() end
   end)
   c:Hide()
   return c
@@ -274,14 +294,17 @@ function P.OpenBountyCreate(opts)
   end
   c.guild:ClearAllPoints(); c.guild:SetPoint("LEFT", c.plus, "RIGHT", 16, 0)
   c.guild:SetChecked(opts.guild and manager or false)
-  c.noteL:ClearAllPoints(); c.noteL:SetPoint("TOPLEFT", c.minus, "BOTTOMLEFT", 0, -12)
+  c.mw:SetShown(manager)
+  c.mw:ClearAllPoints(); c.mw:SetPoint("TOPLEFT", c.minus, "BOTTOMLEFT", 0, -8)
+  c.mw:SetChecked(opts.mw and manager or false)
+  c.noteL:ClearAllPoints(); c.noteL:SetPoint("TOPLEFT", c.minus, "BOTTOMLEFT", 0, manager and -40 or -12)
   c.note:ClearAllPoints(); c.note:SetPoint("TOPLEFT", c.noteL, "BOTTOMLEFT", 0, -3)
   c.noteN:ClearAllPoints(); c.noteN:SetPoint("BOTTOMRIGHT", c.note, "TOPRIGHT", 0, 3)
   c.note:SetText(opts.note or "")
   c.msg:ClearAllPoints(); c.msg:SetPoint("TOPLEFT", c.note, "BOTTOMLEFT", 0, -10); c.msg:SetPoint("RIGHT", c, "RIGHT", -14, 0)
   c.ok:ClearAllPoints(); c.ok:SetPoint("BOTTOMRIGHT", -14, 14)
   c.cancel:ClearAllPoints(); c.cancel:SetPoint("RIGHT", c.ok, "LEFT", -8, 0)
-  c:SetHeight(-top + 240)
+  c:SetHeight(-top + 240 + (manager and 28 or 0))
   c.name:SetText(opts.name or (list[1] and list[1].name) or "")
   c.amt:SetText(tostring(opts.amt or math.min(max, math.max(min, 20))))
   c:Validate()
@@ -365,21 +388,45 @@ local function build(p)
     end)
     p.holders[k] = h
   end
+  -- 1.2: a holder keeps its poster while it slides (holder = place in the
+  -- ring, not place on screen), so nothing is laid out again mid-glide; two
+  -- posters glide too: the outgoing one fades out, then fades in at the side.
+  local function sig(b)
+    local i = b.i or {}
+    return (b.ts or 0) .. ":" .. P.BountyTotal(b) .. ":" .. tostring(P.BountyState(b)) .. ":" .. (b.cnt or 0) .. ":" .. (b.wts or 0)
+      .. ":" .. (i.st or 0) .. ":" .. (i.z or "") .. ":" .. (i.sz or "") .. ":" .. (i.lv or "") .. ":" .. (i.cl or "")
+  end
+  local FADE = 0.35
   function p:PlaceCarousel()
     local list = self.carList or {}
     local n = #list
     local pos = state.pos or state.idx
-    local base = math.floor(pos + 0.5)
-    for k, h in ipairs(self.holders) do
-      local off = k - 3
-      local idx = base + off
+    local lo, hi
+    if n == 0 then lo, hi = 1, 0
+    elseif n == 1 then lo, hi = state.idx, state.idx; pos = state.idx
+    elseif n == 2 then lo = math.floor(pos); hi = lo + 1
+    else lo = math.floor(pos + 0.5) - 2; hi = lo + 4 end
+    for _, h in ipairs(self.holders) do h.used = false end
+    local now = GetTime()
+    for idx = lo, hi do
       local t = idx - pos
-      local show = n > 0 and math.abs(t) < 2
-      if n < 3 then show = show and (idx - base == 0 or (n == 2 and idx - base == 1)) end
-      if show then
+      if math.abs(t) < 2 then
+        local h = self.holders[(n == 2 and ((idx - 1) % 2) or ((idx - 1) % 5)) + 1]
         local b = list[((idx - 1) % n) + 1]
-        if h.bid ~= b.id or h.bts ~= (b.ts or 0) then h.poster:SetBounty(b); h.bid, h.bts = b.id, b.ts or 0 end
+        if h.b ~= b or (self.carDirty and h.sig ~= sig(b)) then
+          h.poster:SetBounty(b); h.b = b; h.sig = sig(b)
+        end
         local sc, x, top, alpha = track(t)
+        if n == 2 then
+          if t < 0 then alpha = alpha * (1 + t)          -- outgoing: fades out on the left
+          elseif t >= 1 and h.t and h.t < 0 then h.fadeAt = now; state.fadeAt = now end   -- jumped to the right: fade in
+          if t >= 0 and h.fadeAt then
+            local f = (now - h.fadeAt) / FADE
+            if f >= 1 then h.fadeAt = nil else alpha = alpha * f end
+          end
+        else
+          h.fadeAt = nil
+        end
         h:SetScale(sc)
         h:ClearAllPoints()
         h:SetPoint("TOP", car, "TOP", x / sc, -top / sc)
@@ -387,11 +434,21 @@ local function build(p)
         h:SetFrameLevel(car:GetFrameLevel() + 10 - math.floor(math.abs(t) * 3))
         h.poster.noLive = math.abs(t) > 0.3
         h.t = t
+        h.used = true
         h:Show()
-      else
-        h:Hide(); h.t = nil
       end
     end
+    for _, h in ipairs(self.holders) do if not h.used then h:Hide(); h.t = nil end end
+    self.carDirty = false
+  end
+  function p:UpdateCaption()
+    local list = self.carList or {}
+    local n = #list
+    if n == 0 then self.caption:SetText(""); return end
+    local th = T.Current()
+    local i = ((state.idx - 1) % n) + 1
+    local cur = list[i]
+    self.caption:SetText(cur.target .. U.Color(T.Hex(th.muted), "  ·  " .. P.BountyTotal(cur) .. " " .. P.GPTag() .. "  ·  " .. stateText(cur) .. "  ·  " .. i .. "/" .. n))
   end
   p.prev = W.Button(car, "<", false, 40); p.prev:SetWidth(24); p.prev:SetPoint("LEFT", 8, -10)
   p.next = W.Button(car, ">", false, 40); p.next:SetWidth(24); p.next:SetPoint("RIGHT", -8, -10)
@@ -405,21 +462,24 @@ local function build(p)
   local acc = 0
   car:SetScript("OnUpdate", function(_, dt)
     -- glide towards the chosen poster (eased; a fast click series catches up)
+    -- 1.2: the glide only moves the posters; at the end just the caption
+    -- changes (no full page refresh in the middle of the animation)
     local pos = state.pos or state.idx
-    if #(p.carList or {}) < 3 and pos ~= state.idx then state.pos = state.idx; UI.Refresh(); return end
     if pos ~= state.idx then
       local d = state.idx - pos
       local step = dt * math.max(3, math.abs(d) * 4)
       if math.abs(d) <= step then pos = state.idx else pos = pos + (d > 0 and step or -step) end
       state.pos = pos
       p:PlaceCarousel()
-      if pos == state.idx then UI.Refresh() end
+      if pos == state.idx then p:UpdateCaption() end
+    elseif state.fadeAt and GetTime() - state.fadeAt <= FADE + 0.05 then
+      p:PlaceCarousel()
     end
     acc = acc + dt
     if acc < 1 then return end
     acc = 0
     if state.auto and GetTime() - state.last > 6 and not (detail and detail:IsShown()) and p:IsVisible() then
-      local n = #carouselList()
+      local n = #(p.carList or {})
       if n > 1 then state.idx = state.idx + 1; state.last = GetTime() end
     end
   end)
@@ -487,8 +547,9 @@ local function build(p)
   p.tblEmpty = W.Text(tbl, 10, "muted"); p.tblEmpty:SetPoint("TOPLEFT", 10, -34); p.tblEmpty:SetText(L.PVP_BNT_OPEN_NONE)
 end
 
-local function stateText(b)
+stateText = function(b)
   local st = P.BountyState(b)
+  if b.mw and st == "open" then return L.WNT_ST_MW:format(b.cnt or 0), "hot" end
   if st == "open" then
     local left = math.max(0, P.BountyEnds(b) - U.Now())
     return L.WNT_ST_OPEN:format(U.FormatSpan and U.FormatSpan(left) or (math.ceil(left / DAY) .. " d")), "hot"
@@ -520,17 +581,10 @@ local function refresh(p)
   p.prev:SetShown(n > 1); p.next:SetShown(n > 1)
   p.auto:SetChecked(state.auto)
   p.carList = list
-  for _, h in ipairs(p.holders) do h.bid = nil end      -- contents may have changed
-  if n < 3 or not state.pos then state.pos = state.idx end
+  p.carDirty = true                       -- 1.2: posters are only laid out again when their bounty changed
+  if n < 2 or not state.pos then state.pos = state.idx end
   p:PlaceCarousel()
-  if n > 0 then
-    local i = ((state.idx - 1) % n) + 1
-    local cur = list[i]
-    local st = P.BountyState(cur)
-    p.caption:SetText(cur.target .. U.Color(T.Hex(th.muted), "  ·  " .. P.BountyTotal(cur) .. " " .. P.GPTag() .. "  ·  " .. stateText(cur) .. "  ·  " .. i .. "/" .. n))
-  else
-    p.caption:SetText("")
-  end
+  p:UpdateCaption()
 
   -- week in review
   local r = P.WeekRecap()
