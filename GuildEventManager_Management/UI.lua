@@ -273,6 +273,7 @@ API.AddModule(MOD, {
   order = 20,
   badge = function()
     if not M.IsLead() then return nil end
+    if #M.Rules() == 0 then return nil end      -- 1.1.2: no rules, no promotions (and no pass over the members)
     local n = #M.Suggestions()
     return n > 0 and tostring(n) or nil
   end,

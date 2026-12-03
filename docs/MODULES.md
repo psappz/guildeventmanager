@@ -420,6 +420,13 @@ Every change to `GuildEventManagerAPI` and `GuildEventManagerAPI.PvP`, newest fi
 - Ledger entries, achievement ids and message kinds of a released module are never reused with another meaning: old entries in the guild ledger stay readable.
 - Before 1.0 (0.x betas) the same rules apply as far as possible; breaking changes, if unavoidable, are listed here with a migration note.
 
+### API 8 · PvP API 4 – 1.1.2 (no interface change)
+
+- **Urgent messages:** the core sends contest scores and ends (`SCORE`, `CEND`, `CREP`, `CRES`), `ALERT`, war drums and bounty claims ahead of other queued messages. Module messages keep the normal order.
+- **`/gem debug who`:** asks with `WHOQ`; clients answer with `VER` (their versions). Older clients ignore `WHOQ`.
+- **Menu badges** (`badge = function()` of `API.AddModule`) are cached for up to 3 seconds; keep them cheap all the same. `/gem debug perf` shows each badge ("badge <id>") and each page ("page <id>").
+- **Marketplace** reads professions only through `C_TradeSkillUI` (WoW Forever has neither the classic trade skill nor the craft API).
+
 ### API 8 · PvP API 4 – 1.1.1 (no interface change)
 
 - **Ids:** message and entry ids are longer now (name prefix, a mark of the whole character, time, counter, random). Treat them as opaque strings.

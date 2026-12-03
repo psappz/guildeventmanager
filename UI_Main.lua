@@ -572,6 +572,45 @@ local function blockedText()
   end
 end
 
+-- 1.1.2: the menu badges (open raids, bounties, promotions …) cost a pass over
+-- members, events or the ledger each. A refresh reuses a badge worked out in the
+-- last 3 seconds; a badge that was reused is worked out again 3 seconds later
+-- (only the badges, not the page), so it is never more than 3 seconds behind.
+local BADGE_TTL = 3
+local badgeCache = {}
+local badgesAgain
+local function badgeOf(e, force)
+  if not e.badge then return nil end
+  local c, now = badgeCache[e.id], GetTime()
+  if c and not force and now - c.at < BADGE_TTL then
+    c.reused = true
+    if not ns.Pending("gemUIBadges") then ns.Schedule("gemUIBadges", BADGE_TTL, badgesAgain) end
+    return c.v
+  end
+  local t0 = ns.Perf.Start()
+  local ok, v = pcall(e.badge)
+  ns.Perf.Stop("badge " .. e.id, t0)
+  if not ok then v = nil end
+  badgeCache[e.id] = { v = v, at = now }
+  return v
+end
+local function setBadge(b, badge)
+  b.badge:SetText(badge or "")
+  b.badgeBg:SetShown(badge ~= nil and badge ~= "")
+  b.badgeBg:SetWidth(math.max(16, b.badge:GetStringWidth() + 10))
+end
+badgesAgain = function()
+  if not (win and win:IsShown()) then return end
+  local again = false
+  for _, c in pairs(badgeCache) do if c.reused then again = true end end
+  if not again then return end
+  for _, b in ipairs(win.navBtns or {}) do
+    local e = b:IsShown() and UI.entries[b.entry]
+    if e and e.badge then setBadge(b, badgeOf(e, true)) end
+  end
+end
+function UI.BadgesDirty() badgeCache = {} end
+
 local function refreshChrome()
   local th = T.Current()
   if win.navDirty then buildNav() end
@@ -595,10 +634,7 @@ local function refreshChrome()
       local active = b.entry == cur
       b.active = active
       b.text:SetText(e.label and e.label() or e.id)
-      local badge = e.badge and e.badge()
-      b.badge:SetText(badge or "")
-      b.badgeBg:SetShown(badge ~= nil and badge ~= "")
-      b.badgeBg:SetWidth(math.max(16, b.badge:GetStringWidth() + 10))
+      setBadge(b, badgeOf(e))
       if active then
         b:SetBackdropColor(th.accent[1], th.accent[2], th.accent[3], 1)
         b.text:SetTextColor(1, 0.95, 0.85)
@@ -707,7 +743,10 @@ doRefresh = function()
       p:SetPoint("TOPLEFT", 12, top); p:SetPoint("BOTTOMRIGHT", -12, 12)
     end
     p:Show()
+    -- 1.1.2: the page's own part, per page (/gem debug perf: "page <id>")
+    local tp = ns.Perf.Start()
     v.refresh(p)
+    ns.Perf.Stop("page " .. tostring(id), tp)
 end
 
 -- Section heading with a thin line

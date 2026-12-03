@@ -37,7 +37,6 @@ end
 K.Safe = safe
 
 local function itemIdOf(link) return link and tonumber(tostring(link):match("item:(%d+)")) or nil end
-local function spellIdOf(link) return link and tonumber(tostring(link):match("enchant:(%d+)") or tostring(link):match("spell:(%d+)")) or nil end
 
 ---------------------------------------------------------------------------
 -- Names (from the client, any language)
@@ -47,6 +46,7 @@ local function spellIdOf(link) return link and tonumber(tostring(link):match("en
 -- search finds them from then on. K.pending counts names still on their way.
 -- per client language (28.11.): a cache filled under another game language
 -- gave mixed names (English and German in one list)
+K.asked, K.failed = {}, {}     -- item id -> time asked / true (1.1.2)
 local function names()
   local s = API.Storage(MOD)
   s.names = nil   -- old cache without language
@@ -68,7 +68,13 @@ function K.NameOf(tok)
   if kind == "i" then
     n = safe(C_Item and C_Item.GetItemNameByID, id) or safe(GetItemInfo, id)
     if not n then
-      if C_Item and C_Item.RequestLoadItemDataByID then safe(C_Item.RequestLoadItemDataByID, id) end
+      -- 1.1.2: each item is asked for once (again after 30 s at the earliest); one
+      -- the server cannot load is not asked for again this session
+      local now = GetTime()
+      if not K.failed[id] and (not K.asked[id] or now - K.asked[id] > 30) then
+        K.asked[id] = now
+        if C_Item and C_Item.RequestLoadItemDataByID then safe(C_Item.RequestLoadItemDataByID, id) end
+      end
       K.pending = (K.pending or 0) + 1
     end
   else
@@ -184,61 +190,6 @@ local function keepMats(tok, list)
   if tok and #list > 0 then mats()[tok] = list end
 end
 
-local function classicMats(numFn, infoFn, linkFn, i)
-  local list = {}
-  for j = 1, (safe(numFn, i) or 0) do
-    local name, _, count = safe(infoFn, i, j)
-    local id = itemIdOf(safe(linkFn, i, j))
-    if id and tonumber(count) then
-      list[#list + 1] = { id, tonumber(count) }
-      remember("i" .. id, name)
-    end
-  end
-  return list
-end
-
-local function readClassic()
-  local prof, rank, max, ids = nil, nil, nil, {}
-  if GetTradeSkillLine and GetNumTradeSkills then
-    local n, r, m = safe(GetTradeSkillLine)
-    if type(n) == "string" and n ~= "" and n ~= "UNKNOWN" then
-      prof, rank, max = n, tonumber(r), tonumber(m)
-      for i = 1, (safe(GetNumTradeSkills) or 0) do
-        local name, kind = safe(GetTradeSkillInfo, i)
-        if name and kind ~= "header" and kind ~= "subheader" then
-          local id = itemIdOf(safe(GetTradeSkillItemLink, i))
-          local sp = spellIdOf(safe(GetTradeSkillRecipeLink, i))
-          local tok = id and ("i" .. id) or (sp and ("s" .. sp))
-          if tok then
-            ids[#ids + 1] = tok; remember(tok, name)
-            keepMats(tok, classicMats(GetTradeSkillNumReagents, GetTradeSkillReagentInfo, GetTradeSkillReagentItemLink, i))
-          end
-        end
-      end
-    end
-  end
-  if (not prof or #ids == 0) and GetCraftDisplaySkillLine and GetNumCrafts then
-    local n, r, m = safe(GetCraftDisplaySkillLine)
-    if type(n) == "string" and n ~= "" then
-      local cids = {}
-      for i = 1, (safe(GetNumCrafts) or 0) do
-        local name, _, kind = safe(GetCraftInfo, i)
-        if name and kind ~= "header" then
-          local id = itemIdOf(safe(GetCraftItemLink, i))
-          local sp = spellIdOf(safe(GetCraftRecipeLink, i))
-          local tok = sp and ("s" .. sp) or (id and ("i" .. id))
-          if tok then
-            cids[#cids + 1] = tok; remember(tok, name)
-            keepMats(tok, classicMats(GetCraftNumReagents, GetCraftReagentInfo, GetCraftReagentItemLink, i))
-          end
-        end
-      end
-      if #cids > 0 then prof, rank, max, ids = n, tonumber(r), tonumber(m), cids end
-    end
-  end
-  return prof, rank, max, ids
-end
-
 local function readModern()
   local T = C_TradeSkillUI
   if not (T and T.GetAllRecipeIDs) then return nil end
@@ -248,7 +199,6 @@ local function readModern()
     prof = info.professionName or info.parentProfessionName
     rank, max = tonumber(info.skillLevel), tonumber(info.maxSkillLevel)
   end
-  if not prof and GetTradeSkillLine then local n, r, m = safe(GetTradeSkillLine); prof, rank, max = n, tonumber(r), tonumber(m) end
   if type(prof) ~= "string" or prof == "" or prof == "UNKNOWN" then return nil end
   local ids = {}
   for _, rid in ipairs(safe(T.GetAllRecipeIDs) or {}) do
@@ -277,13 +227,11 @@ local function readModern()
   return prof, rank, max, ids
 end
 
+-- 1.1.2: WoW Forever has only C_TradeSkillUI (/gem debug market: no classic
+-- trade skill and no craft API); the classic paths are gone
 local function readWindow()
-  local prof, rank, max, ids = readClassic()
-  if not prof or #ids == 0 then
-    local p2, r2, m2, i2 = readModern()
-    if p2 and i2 and #i2 > 0 then prof, rank, max, ids = p2, r2, m2, i2 end
-  end
-  return prof, rank, max, ids
+  local prof, rank, max, ids = readModern()
+  if prof and ids and #ids > 0 then return prof, rank, max, ids end
 end
 K.ReadWindowRaw = readWindow
 
@@ -511,22 +459,34 @@ local function addItem(items, link, count)
   if id then items[id] = (items[id] or 0) + (tonumber(count) or 1) end
 end
 
+-- 1.1.2: read per tab. A tab that reads empty right after opening may just
+-- not have arrived yet: it keeps what we knew for 4 seconds; after that an
+-- empty tab (or an empty bank) counts as empty. Before, an empty bank never
+-- replaced the old stock, and a half-loaded read replaced it.
 function K.ReadGuildBank()
   if not (GetNumGuildBankTabs and GetGuildBankItemLink) then return end
-  local items, tabs = {}, safe(GetNumGuildBankTabs) or 0
+  local tabs = safe(GetNumGuildBankTabs) or 0
+  local old = K.Data().stock.gbank
+  local oldTabs = old and old.tabs or {}
+  local settled = GetTime() - (K.gbOpenAt or 0) >= 4
+  local perTab, items = {}, {}
   for tab = 1, tabs do
     local _, _, viewable = safe(GetGuildBankTabInfo, tab)
     if viewable then
+      local t = {}
       for slot = 1, 98 do
         local link = safe(GetGuildBankItemLink, tab, slot)
-        if link then local _, count = safe(GetGuildBankItemInfo, tab, slot); addItem(items, link, count) end
+        if link then local _, count = safe(GetGuildBankItemInfo, tab, slot); addItem(t, link, count) end
       end
+      if not next(t) and not settled and oldTabs[tab] then t = oldTabs[tab] end
+      perTab[tab] = t
+      for id, n in pairs(t) do items[id] = (items[id] or 0) + n end
     end
   end
-  if not next(items) then return end
-  local rec = { v = API.Now(), by = API.PlayerKey(), kind = "gbank", items = items }
+  if not next(items) and not settled then return end
+  local rec = { v = API.Now(), by = API.PlayerKey(), kind = "gbank", items = items, tabs = perTab }
   K.Data().stock.gbank = rec
-  API.Schedule("gemMkGb", 5, function() if API.CanSend() then API.Send(MOD, "STOCK", { s = "gbank", r = rec }) end end)
+  API.Schedule("gemMkGb", 5, function() if API.CanSend() then API.Send(MOD, "STOCK", { s = "gbank", r = { v = rec.v, by = rec.by, kind = "gbank", items = rec.items } }) end end)
   API.Refresh()
 end
 
@@ -546,24 +506,44 @@ local function containerItems(bags, items)
   end
 end
 
+-- bag ids of the bank (the client's constants when it has them)
+local function bankBags()
+  local out = { (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or BANK_CONTAINER or -1 }
+  local first = (NUM_BAG_SLOTS or 4) + 1
+  for i = 0, (NUM_BANKBAGSLOTS or 7) - 1 do out[#out + 1] = first + i end
+  return out
+end
+local function sigOf(items)
+  local t = {}
+  for id, n in pairs(items) do t[#t + 1] = id .. ":" .. n end
+  table.sort(t)
+  return table.concat(t, ",")
+end
+
 -- a bank character publishes its bags (and the bank while it is open)
+-- 1.1.2: while the bank is open it is read as well (items moved from the bank
+-- to the bags counted twice before); the bank bags are read once; the stock
+-- goes to the guild only when it changed
 function K.ReadBankChar(withBank)
   if not API.IsBankChar() then return end
+  withBank = withBank or K.bankOpen
   local d = K.Data()
   local me = API.PlayerKey()
   local items = {}
   containerItems({ 0, 1, 2, 3, 4 }, items)
   local old = d.stock[me]
-  if withBank then containerItems({ -1, 5, 6, 7, 8, 9, 10, 11 }, items)
-  elseif old and old.bank then for id, n in pairs(old.bank) do items[id] = (items[id] or 0) + n end end
-  local rec = { v = API.Now(), by = me, kind = "char", name = API.DisplayName(me), items = items }
-  if withBank then
-    local bank = {}
-    containerItems({ -1, 5, 6, 7, 8, 9, 10, 11 }, bank)
-    rec.bank = bank
-  elseif old then rec.bank = old.bank end
+  local bank
+  if withBank then bank = {}; containerItems(bankBags(), bank)
+  elseif old and old.bank then bank = old.bank end
+  for id, n in pairs(bank or {}) do items[id] = (items[id] or 0) + n end
+  local rec = { v = API.Now(), by = me, kind = "char", name = API.DisplayName(me), items = items, bank = bank }
   d.stock[me] = rec
-  API.Schedule("gemMkBc", 5, function() if API.CanSend() then API.Send(MOD, "STOCK", { s = me, r = { v = rec.v, by = me, kind = "char", name = rec.name, items = rec.items } }) end end)
+  local sig = sigOf(items)
+  if sig ~= K.sentSig then
+    API.Schedule("gemMkBc", 5, function()
+      if API.CanSend() then API.Send(MOD, "STOCK", { s = me, r = { v = rec.v, by = me, kind = "char", name = rec.name, items = rec.items } }); K.sentSig = sig end
+    end)
+  end
   API.Refresh()
 end
 
@@ -621,8 +601,6 @@ end
 function K.Probe()
   local out = {}
   local function has(x) return x and "yes" or "no" end
-  out[#out + 1] = { "classic trade skill API", has(GetTradeSkillLine and GetNumTradeSkills) }
-  out[#out + 1] = { "classic craft API", has(GetCraftDisplaySkillLine and GetNumCrafts) }
   out[#out + 1] = { "C_TradeSkillUI", has(C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) }
   local p, r, m, ids = readWindow()
   out[#out + 1] = { "open window", p and (p .. " " .. tostring(r) .. "/" .. tostring(m) .. ", " .. #ids .. " recipes") or "(none open)" }
@@ -643,32 +621,44 @@ API.RegisterModule({
 
 local f = CreateFrame("Frame")
 for _, ev in ipairs({ "PLAYER_LOGIN", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
-  "CRAFT_SHOW", "CRAFT_UPDATE", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT",
-  "GUILDBANKFRAME_OPENED", "GUILDBANKBAGSLOTS_CHANGED", "BANKFRAME_OPENED", "BAG_UPDATE_DELAYED" }) do pcall(f.RegisterEvent, f, ev) end
-local function onEvent(_, ev)
+  "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT",
+  "GUILDBANKFRAME_OPENED", "GUILDBANKBAGSLOTS_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "BAG_UPDATE_DELAYED" }) do pcall(f.RegisterEvent, f, ev) end
+local function onEvent(_, ev, a1, a2)
   if ev == "PLAYER_LOGIN" then
     API.Schedule("gemMkLogin", 25, function()
       API.SafeCall("mkSkills", K.ReadSkills)
       sendChanged()
-      local s = API.CharStorage(MOD)
-      if not s.asked and API.CanSend() then API.Send(MOD, "BOOKQ", {}); s.asked = true end
+      -- 1.1.2: once per session (it was stored for good, so books changed while
+      -- this member was offline never came)
+      if not K.askedBooks and API.CanSend() then API.Send(MOD, "BOOKQ", {}); K.askedBooks = true end
       API.SafeCall("mkBankChar", K.ReadBankChar, false)
     end)
   elseif ev == "GET_ITEM_INFO_RECEIVED" or ev == "ITEM_DATA_LOAD_RESULT" then
-    -- a name arrived: search again shortly (one refresh for many names)
-    if (K.pending or 0) > 0 then K.pending = 0; API.Schedule("gemMkNames", 0.5, API.Refresh) end
-  elseif ev == "TRADE_SKILL_SHOW" or ev == "TRADE_SKILL_UPDATE" or ev == "TRADE_SKILL_LIST_UPDATE" or ev == "TRADE_SKILL_DATA_SOURCE_CHANGED"
-    or ev == "CRAFT_SHOW" or ev == "CRAFT_UPDATE" then
+    -- a name we asked for arrived: search again shortly (one refresh for many
+    -- names). 1.1.2: items of other addons do not refresh our page; a failed
+    -- load is remembered (before, it could refresh the page again and again)
+    local id = tonumber(a1)
+    if id and K.asked[id] then
+      K.asked[id] = nil
+      if a2 == false then K.failed[id] = true end
+      K.pending = 0
+      if not API.Pending or not API.Pending("gemMkNames") then API.Schedule("gemMkNames", 0.5, API.Refresh) end
+    end
+  elseif ev == "TRADE_SKILL_SHOW" or ev == "TRADE_SKILL_UPDATE" or ev == "TRADE_SKILL_LIST_UPDATE" or ev == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
     API.Schedule("gemMkWin", 1, function() API.SafeCall("mkWindow", K.ReadWindow) end)
   elseif ev == "SKILL_LINES_CHANGED" then
     API.Schedule("gemMkSkill", 2, function() API.SafeCall("mkSkills", K.ReadSkills); sendChanged() end)
   elseif ev == "GUILDBANKFRAME_OPENED" or ev == "GUILDBANKBAGSLOTS_CHANGED" then
+    if ev == "GUILDBANKFRAME_OPENED" then K.gbOpenAt = GetTime() end
     if ev == "GUILDBANKFRAME_OPENED" and QueryGuildBankTab and GetNumGuildBankTabs then
       for tab = 1, (safe(GetNumGuildBankTabs) or 0) do safe(QueryGuildBankTab, tab) end
     end
     API.Schedule("gemMkGbRead", 2, function() API.SafeCall("mkGbank", K.ReadGuildBank) end)
   elseif ev == "BANKFRAME_OPENED" then
+    K.bankOpen = true
     API.Schedule("gemMkBank", 1, function() API.SafeCall("mkBankChar", K.ReadBankChar, true) end)
+  elseif ev == "BANKFRAME_CLOSED" then
+    K.bankOpen = nil
   elseif ev == "BAG_UPDATE_DELAYED" then
     if API.IsBankChar() then API.Schedule("gemMkBags", 10, function() API.SafeCall("mkBankChar", K.ReadBankChar, false) end) end
   end

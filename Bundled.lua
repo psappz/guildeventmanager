@@ -86,6 +86,10 @@ local pending = false
 
 -- loads the switched-on modules (not in combat: then after the fight)
 function B.Sync()
+  -- 1.1.2: the preview (members of a guild that is not activated, players
+  -- without a guild) loads no modules – addons cannot be unloaded again, so
+  -- they kept running after the preview. The demo (/gem debug demo) still does.
+  if ns.preview then return end
   if not G.IsActivated() and not ns.demo then return end
   if InCombatLockdown and InCombatLockdown() then pending = true; return end
   pending = false

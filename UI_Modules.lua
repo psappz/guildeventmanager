@@ -65,14 +65,19 @@ function MU.Show(id)
   if a and a.descKey then desc = L[a.descKey] end      -- own language when installed
   win.desc:SetText(desc and desc ~= "" and desc or "")
   local pts = {}
-  for _, p in ipairs(info.points or {}) do pts[#pts + 1] = "• " .. p end
+  if a and type(a.points) == "table" then           -- 1.1.2: own language when installed, like the description
+    for i, k in ipairs(a.points) do if i <= 4 then pts[#pts + 1] = "• " .. L[k] end end
+  else
+    for _, p in ipairs(info.points or {}) do pts[#pts + 1] = "• " .. p end
+  end
   win.points:SetText(table.concat(pts, "\n"))
   local lines = {}
   if not ns.Modules.Installed(id) and not K.IsCore(id) then
     lines[#lines + 1] = L.MOD_GET_HINT
     if info.get then lines[#lines + 1] = L.MOD_GET:format(info.get) end
   end
-  if info.v then lines[#lines + 1] = L.MOD_VERSION:format(info.v, K.OwnVersion(id) or "–") end
+  -- modules of the GuildEventManager download have its version: no "version in the guild" (1.1.2)
+  if info.v and not (ns.Bundled and ns.Bundled.Is(id)) then lines[#lines + 1] = L.MOD_VERSION:format(info.v, K.OwnVersion(id) or "–") end
   win.get:SetText(table.concat(lines, "\n"))
   local optional = not K.IsCore(id)
   win.yes:SetShown(optional); win.no:SetShown(optional)

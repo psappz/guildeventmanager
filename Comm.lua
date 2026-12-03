@@ -127,8 +127,20 @@ end)
 function C.QueueLength() return #queue end
 
 local midCounter = 0
-local function enqueue(text, dist, target)
-  queue[#queue + 1] = { text = text, dist = dist, target = target }
+-- 1.1.2: time-critical kinds (contest scores and ends, alerts, war drums, the
+-- claims of a bounty kill) go past a long sync in the queue – in the order they
+-- were sent among themselves. Before, a score could wait a minute behind a
+-- ledger sync.
+C.URGENT = { SCORE = true, CEND = true, CREP = true, CRES = true, ALERT = true, DRUM = true, DRUMARR = true, BNTYHIT = true }
+local function enqueue(text, dist, target, urgent)
+  local m = { text = text, dist = dist, target = target, urgent = urgent or nil }
+  if urgent then
+    local at = 1
+    while queue[at] and queue[at].urgent do at = at + 1 end
+    table.insert(queue, at, m)
+  else
+    queue[#queue + 1] = m
+  end
   sender:Show()
 end
 
@@ -155,15 +167,16 @@ function C.Send(kind, data, dist, target)
   seen[G.MyKey() .. ":" .. data._id] = GetTime()
   local body = kind .. "\t" .. ser(data)
   log("->", kind, dist, #body)
+  local urgent = C.URGENT[kind]
   if #body <= MAXLEN then
-    enqueue("S" .. body, dist, target)
+    enqueue("S" .. body, dist, target, urgent)
   else
     midCounter = (midCounter + 1) % 1000
     local mid = string.format("%x%03d", U.Now() % 65536, midCounter)
     local size = MAXLEN - 20
     local total = math.ceil(#body / size)
     for i = 1, total do
-      enqueue(("C%s:%d:%d:"):format(mid, i, total) .. body:sub((i - 1) * size + 1, i * size), dist, target)
+      enqueue(("C%s:%d:%d:"):format(mid, i, total) .. body:sub((i - 1) * size + 1, i * size), dist, target, urgent)
     end
   end
   return true

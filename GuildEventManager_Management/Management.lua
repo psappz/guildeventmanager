@@ -254,6 +254,7 @@ end
 -- persons that fit a rule: { { r = activity row, rule, why } }
 function M.Suggestions()
   local now, out = API.Now(), {}
+  if #M.Rules() == 0 then return out end       -- 1.1.2: nothing to suggest without rules
   for _, row in ipairs(M.Activity()) do
     for _, rule in ipairs(M.Rules()) do
       if row.rankIndex ~= nil and row.rankIndex == tonumber(rule.from) and tonumber(rule.to) then

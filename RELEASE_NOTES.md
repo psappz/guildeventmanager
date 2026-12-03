@@ -1,7 +1,20 @@
-# GuildEventManager 1.1.1
+# GuildEventManager 1.1.2
+
+### Smoother
+- **Menu badges** (open raids, bounties, promotions …) are worked out at most every 3 seconds instead of on every refresh of the window – each one went through members, events or the honour book. Management without promotion rules does no work at all for its badge.
+- **Contest scores, alerts and war drums go first:** they no longer wait behind a long sync of the honour book (up to a minute before).
 
 ### Fixed
-- **Guild achievements are announced again:** when the guild reached a new tier (plaque, chat line, notice), 1.1.0 often stayed silent – the check looked at the result from before the new entries.
-- **Only the guild master switches modules on or off:** an officer's profile could change the switches, and in guilds from 1.0 removing a module from the guild's module list switched it off for everyone. Guilds from 1.0 now get their switches written down once by the guild master.
-- **No more mixed-up entries between players with similar names:** two players whose names start with the same four letters (e.g. "Monaco" and "Monalisa") could get the same id for an entry in the same second – one entry overwrote the other, or a message was dropped as a duplicate. Ids now contain a mark of the whole character, and duplicates are told apart per sender.
-- Handled message ids are forgotten after an hour (the list grew all session long).
+- **Module card:** the points are shown in your own language (they were shown in the language of the officer whose client first described the module), and the outdated "version in the guild" line is gone for the modules in the GuildEventManager download. New module descriptions for the guild are stored in English.
+- **Marketplace:**
+  - an item the server cannot load no longer refreshes the page again and again; items are asked for once, and items of other addons do not refresh the page.
+  - bank characters: items moved from the bank to the bags while the bank is open are counted once; the stock goes to the guild only when it changed.
+  - guild bank: a tab that has not arrived yet keeps what was known; an empty guild bank is recorded as empty.
+  - the books of the guild are asked for once per session again (it happened only once ever per character, so changes made while you were offline never came).
+- **Preview:** members of a guild that has not switched GuildEventManager on no longer load all modules when they open the window.
+- Unused texts removed (264 lines in six languages).
+- **Marketplace:** only the profession interface WoW Forever has is used (the classic trade skill and craft paths are gone).
+
+### New
+- `/gem debug who` lists the members whose GuildEventManager this client has heard of – version and modules – and asks the members online (clients from 1.1.2 on answer).
+- `/gem debug perf` also shows the time of each page ("page …") and of each menu badge ("badge …").

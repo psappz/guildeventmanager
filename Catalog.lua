@@ -24,8 +24,15 @@ end
 
 function K.Info(id) return K.List()[id] end
 
--- text of the own installed module (in the own language)
-local function textOf(def, key) return key and ns.L[key] or nil end
+-- text of the own installed module for the guild's catalogue: in English, so
+-- members without the module read the language every client has (1.1.2; before,
+-- the language of the manager whose client wrote the entry). Clients with the
+-- module show their own language (UI_Modules).
+local function textOf(def, key)
+  if not key then return nil end
+  local en = ns._LOCALES and ns._LOCALES.enUS
+  return (en and en[key]) or ns.L[key]
+end
 
 local function entryOf(def)
   local a = type(def.about) == "table" and def.about or {}
@@ -231,6 +238,14 @@ end
 function K.SeeVersions(vs, from)
   if type(vs) ~= "table" then return false end
   local store, own, behind = seenVersions(), K.Versions(), false
+  -- 1.1.2: which member runs which version (for /gem debug who)
+  if type(from) == "string" then
+    store.who = store.who or {}
+    local mods = {}
+    for id in pairs(vs) do if id ~= "core" and type(id) == "string" then mods[#mods + 1] = id end end
+    table.sort(mods)
+    store.who[from] = { v = type(vs.core) == "string" and vs.core:sub(1, 20) or "?", m = table.concat(mods, ","):sub(1, 120), t = U.Now() }
+  end
   for id, v in pairs(vs) do
     if type(id) == "string" and type(v) == "string" and #v <= 20 and parse(v) then
       if not store.best[id] or K.Newer(v, store.best[id]) then store.best[id] = v end
@@ -257,6 +272,42 @@ function K.MaybeTell(vs)
 end
 
 ns.Comm.On("VER", function(data, from) K.SeeVersions(data.vs, from) end)
+
+-- 1.1.2: /gem debug who – which members run GuildEventManager, which version
+-- and modules. Lists what this client heard (log-ins, answers) and asks the
+-- members online now; clients from 1.1.2 on answer within a few seconds.
+ns.Comm.On("WHOQ", function(data, from)
+  ns.Schedule("gemWhoAns", 1 + math.random() * 5, function() ns.Comm.Send("VER", { vs = K.Versions() }) end)
+end)
+local function whoList()
+  local store, now = seenVersions(), U.Now()
+  local list = {}
+  for k, x in pairs(store.who or {}) do
+    if G.roster[k] or k == G.MyKey() then list[#list + 1] = { k = k, x = x } end
+  end
+  table.sort(list, function(a, b) return (a.x.t or 0) > (b.x.t or 0) end)
+  local mine = { v = ns.VERSION, m = {} }
+  for id in pairs(K.Versions()) do if id ~= "core" then mine.m[#mine.m + 1] = id end end
+  table.sort(mine.m)
+  U.Print(("GuildEventManager in the guild: %d members heard of (plus you, %s: %s)"):format(#list, ns.VERSION, table.concat(mine.m, ",")))
+  local online = 0
+  for _, r in pairs(G.roster) do if r.online then online = online + 1 end end
+  for _, e in ipairs(list) do
+    local ago = math.floor((now - (e.x.t or now)) / 60)
+    local when = ago < 1 and "now" or (ago < 120 and (ago .. " min ago") or (math.floor(ago / 60) .. " h ago"))
+    local r = G.roster[e.k]
+    U.Print(("  %s%s · %s · %s · %s"):format(G.Display(e.k), (r and r.online) and " (online)" or "", e.x.v or "?", (e.x.m ~= "" and e.x.m) or "no modules", when))
+  end
+  return online
+end
+ns.DebugExt.who = function()
+  local online = whoList()
+  if ns.Comm.CanSend() then
+    ns.Comm.Send("WHOQ", {})
+    U.Print(("Asked the %d members online – the list comes again in 10 seconds."):format(math.max(0, online - 1)))
+    ns.Schedule("gemWhoShow", 10, whoList)
+  end
+end
 
 ---------------------------------------------------------------------------
 -- Areas of a module (0.9): a module may split its event types into areas
