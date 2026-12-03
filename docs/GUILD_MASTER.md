@@ -41,6 +41,7 @@ Everything you set here reaches all members automatically – online members at 
 - **Points**, **season length** and **active event types**: the defaults work; change them when you like. Members only see the event types that are active here.
 - **Honor rules** (gear → Honor rules, PvP module): honor per kill, daily limits, bounties and so on.
 - **Most Wanted** (PvP): officers and the guild master tick "Most Wanted" when setting a bounty. The guild pays for every kill, the bounty never expires and the poster counts the kills. Between two payouts lies the "pause after collecting" of the honor rules.
+- **Raid vs raid (beta, 1.2):** gear → **Race (beta)**. Two or more raids of the same raid in one ID week race each other – live when they start within 15 minutes, otherwise against the earlier times. Set what the first raid of a week sees (the best raid of the week before, or nothing), whether "best raid" means the fastest time or the highest raid DPS, and the GP for every player of the week's winner (0 = off; the guild master's client books them after the weekly reset). Raid leads get a suggestion when two or more raids of one raid are planned in a week. Short names for the raids: in the raid event form or under Raids → Race. Please ask your raiders to send the raid test log after a raid (`/gem raidtest`, GitHub form "Raid test").
 
 ## 6. Modules and areas
 
@@ -111,6 +112,7 @@ Alles, was du hier einstellst, kommt automatisch bei allen Mitgliedern an – be
 - **Punkte**, **Season-Länge** und **aktive Event-Typen**: Die Vorgaben passen; ändern, wenn du willst. Mitglieder sehen nur die Event-Typen, die hier aktiv sind.
 - **Ehre-Regeln** (Zahnrad → Ehre-Regeln, PvP-Modul): Ehre pro Sieg, Tageslimits, Kopfgelder und mehr.
 - **Most Wanted** (PvP): Offiziere und der Gildenmeister haken beim Aussetzen eines Kopfgelds „Most Wanted“ an. Die Gilde zahlt bei jedem Abschuss, das Kopfgeld verjährt nie, und das Plakat zählt die Abschüsse. Zwischen zwei Auszahlungen liegt die „Pause nach Erledigung“ aus den Ehre-Regeln.
+- **Raid gegen Raid (Beta, 1.2):** Zahnrad → **Wettstreit (Beta)**. Zwei oder mehr Raids im gleichen Raid derselben ID-Woche treten gegeneinander an – live, wenn sie innerhalb von 15 Minuten starten, sonst gegen die früheren Zeiten. Einstellbar: was der erste Raid der Woche sieht (den besten Raid der Vorwoche oder nichts), ob „bester Raid“ schnellste Zeit oder höchste Raid-DPS heißt, und GP für jeden Spieler des Wochensiegers (0 = aus; der Client des Gildenmeisters bucht sie nach dem Wochenreset). Raidleiter bekommen einen Vorschlag, wenn in einer Woche zwei oder mehr Raids eines Raids geplant sind. Kurznamen der Raids: im Formular des Raid-Events oder unter Raids → Wettstreit. Bitte eure Raider, nach dem Raid das Raid-Testprotokoll zu schicken (`/gem raidtest`, GitHub-Formular „Raid test“).
 
 ## 6. Module und Bereiche
 

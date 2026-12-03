@@ -77,7 +77,9 @@ end
 
 -- text window for the Discord export
 local textWin
-function R.ShowText(title, text)
+-- opts (1.2): { url = address shown in its own field above the text, hint }
+function R.ShowText(title, text, opts)
+  opts = opts or {}
   if not textWin then
     local th = T.Current()
     local w = CreateFrame("Frame", "GuildEventManagerRaidText", UIParent, "BackdropTemplate")
@@ -104,13 +106,43 @@ function R.ShowText(title, text)
     w.edit = eb
     w.close = W.Button(w, CLOSE or "Close", false, 22); w.close:SetPoint("BOTTOMRIGHT", -12, 10)
     w.close:SetScript("OnClick", function() w:Hide() end)
+    w.box = box
+    -- address field (1.2): a click selects the address, Ctrl+C copies it (an
+    -- addon cannot write to the clipboard itself); after the copy the text
+    -- below is selected, so the next Ctrl+C copies the log
+    w.urlL = W.Text(w, 11, "title"); w.urlL:SetPoint("TOPLEFT", 14, -56)
+    w.url = W.Edit(w, 380, 22)
+    w.url:SetPoint("LEFT", w.urlL, "RIGHT", 8, 0); w.url:SetPoint("RIGHT", w, "RIGHT", -12, 0)
+    w.url:SetScript("OnTextChanged", function(self, user) if user and w.urlText then self:SetText(w.urlText); self:HighlightText() end end)
+    w.url:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    w.url:SetScript("OnMouseUp", function(self) self:SetFocus(); self:HighlightText() end)
+    w.url:SetScript("OnEscapePressed", function(self) self:ClearFocus(); w:Hide() end)
+    w.url:SetScript("OnKeyDown", function(self, key)
+      if key == "C" and IsControlKeyDown and (IsControlKeyDown() or (IsMetaKeyDown and IsMetaKeyDown())) then
+        w.hint:SetText(U.Color("ff6cc47a", L.RACE_URL_COPIED))
+        core.Schedule("raidTextUrl", 0.2, function() w.edit:SetFocus(); w.edit:HighlightText() end)
+      end
+    end)
     textWin = w
   end
-  textWin.title:SetText(title)
-  textWin.text = text
-  textWin.edit:SetText(text)
-  textWin:Show()
-  textWin.edit:SetFocus(); textWin.edit:HighlightText()
+  local w = textWin
+  w.title:SetText(title)
+  w.text = text
+  w.edit:SetText(text)
+  w.urlText = opts.url
+  w.urlL:SetShown(opts.url ~= nil); w.url:SetShown(opts.url ~= nil)
+  w.box:ClearAllPoints()
+  w.box:SetPoint("TOPLEFT", 12, opts.url and -84 or -52); w.box:SetPoint("BOTTOMRIGHT", -12, 40)
+  w.hint:SetText(opts.hint or L.RAID_EXPORT_HINT)
+  w:SetHeight(opts.url and 440 or 380)
+  w:Show()
+  if opts.url then
+    w.urlL:SetText(opts.urlLabel or "URL")
+    w.url:SetText(opts.url)
+    w.url:SetFocus(); w.url:HighlightText()
+  else
+    w.edit:SetFocus(); w.edit:HighlightText()
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -982,12 +1014,13 @@ UI.AddModule("raids", {
     { id = "raidassign", label = function() return L.RAID_TAB_ASSIGN end, build = function(p) R.BuildAssign(p) end, refresh = function(p) R.RefreshAssign(p) end },
     { id = "raidnight", label = function() return L.RAID_TAB_NIGHT end, build = buildNight, refresh = refreshNight },
     { id = "raidimport", label = function() return L.RAID_TAB_IMPORT end, build = buildImport, refresh = refreshImport },
+    { id = "raidrace", label = function() return L.RACE_TAB end, build = function(p) R.BuildRace(p) end, refresh = function(p) R.RefreshRace(p) end },
   },
 })
 
 -- help ("?" in the header)
 if UI.AddHelp then
-  for _, id in ipairs({ "raids", "raidplan", "raidassign", "raidnight", "raidimport" }) do
+  for _, id in ipairs({ "raids", "raidplan", "raidassign", "raidnight", "raidimport", "raidrace" }) do
     UI.AddHelp(id, function() return core.L["HELP_T_" .. id], core.L["HELP_X_" .. id] end)
   end
 end

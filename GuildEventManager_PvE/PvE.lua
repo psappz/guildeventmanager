@@ -989,6 +989,8 @@ for _, t in ipairs(R.TEMPLATES) do
     pointsFactor = function(e, key) return R.PointsFactor(e, key) end,
     canCreate = function(key) return R.CanCreate(key) end,
     signupFields = fieldsFor(t),
+    -- 1.2 (raid vs raid): a short name of the raid, unique in its ID week
+    settings = { { id = "nick", kind = "text", labelKey = "RACE_NICK_SET" } },
   }
 end
 
@@ -1006,7 +1008,24 @@ local gach = {
   { id = "g_core", nameKey = "GA_CORE", descKey = "GA_D_CORE", stat = "weekstreak", sameType = true, filter = isRaid, tiers = { 4, 8, 12 }, icon = IC .. "INV_Misc_PocketWatch_02" },
   { id = "g_schedule", nameKey = "GA_SCHEDULE", descKey = "GA_D_SCHEDULE", stat = "weeksall", types = { "raid_ony", "raid_barrow", "raid_hyjal" }, tiers = { 1, 4, 10 }, icon = IC .. "INV_Misc_Book_11" },
   { id = "g_raidleads", nameKey = "GA_RAIDLEADS", descKey = "GA_D_RAIDLEADS", stat = "leaders", filter = isRaid, tiers = { 2, 4, 6 }, icon = IC .. "Ability_Warrior_BattleShout" },
+  -- 1.2 raid vs raid: decided races (a week of one raid with a winner), and won live
+  { id = "g_race", nameKey = "GA_RACE", descKey = "GA_D_RACE", stat = function(ctx, a, from, to) return R.RaceStat(ctx, from, to, false) end, tiers = { 1, 5, 15 }, icon = IC .. "Ability_Rogue_Sprint" },
+  { id = "g_racelive", nameKey = "GA_RACELIVE", descKey = "GA_D_RACELIVE", stat = function(ctx, a, from, to) return R.RaceStat(ctx, from, to, true) end, tiers = { 1, 3, 10 }, icon = IC .. "INV_Misc_PocketWatch_01" },
 }
+-- one count per week and raid with a winner (from the honour book: same on every client)
+function R.RaceStat(ctx, from, to, liveOnly)
+  local out, seen = {}, {}
+  local GA = core.GuildAch
+  local iter = GA and GA.Range and GA.Range(ctx.entries or {}, from or 0, to or math.huge)
+  if not iter then return out end
+  for e in iter do
+    if e.why == "race_win" and e.rw and not seen[e.rw] and (not liveOnly or e.live) then
+      seen[e.rw] = true
+      out[#out + 1] = { ts = e.ts, add = 1 }
+    end
+  end
+  return out
+end
 
 API.RegisterModule({
   guildAchievements = gach,
@@ -1014,6 +1033,13 @@ API.RegisterModule({
   tag = { key = "TAB_RAIDS" },
   requires = { api = 6 },
   eventTypes = types,
+})
+
+-- honour book: GP for the winner of a raid vs raid week
+API.AddLedgerFormat("race", {
+  label = function() return L.RACE_TITLE end,
+  match = function(e) return e.why == "race_win" end,
+  text = function(e) return L.RACE_LEDGER:format(tostring(e.nick or "?"), (R.TPL[e.tpl or ""] and R.TplName(R.TPL[e.tpl])) or "?") end,
 })
 
 -- bench counts, own spec, readiness

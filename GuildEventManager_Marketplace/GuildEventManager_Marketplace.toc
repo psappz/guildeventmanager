@@ -2,7 +2,7 @@
 ## Title: GuildEventManager Marketplace
 ## Notes: Guild marketplace for GuildEventManager, part 1: book of professions ("who can make it?") and guild stock from the guild bank and bank characters.
 ## Author: psappz
-## Version: 1.1.2
+## Version: 1.2.0
 ## Dependencies: GuildEventManager
 ## LoadOnDemand: 1
 ## X-License: MIT

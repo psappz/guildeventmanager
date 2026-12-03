@@ -5,7 +5,7 @@ Plan and run guild events in WoW Forever: event points, guild honor, guild achie
 The guild master activates it for the guild by pasting an activation code into the guild info. Until then the addon sends nothing. Event rights go to the guild master and a rank he chooses.
 
 - Slash command: `/gem`
-- Modules: `GuildEventManager_PvP` (guild honor, blood debts, war drums, warbands, duels of honor, oaths, bounties with Most Wanted, target alarm, season results) and `GuildEventManager_PvE` (raids: roles, dual spec, line-up with drag & drop, buffs, raid night, Raid-Helper import) are always on. Since 1.1 `GuildEventManager_Fishing`, `GuildEventManager_Holidays`, `GuildEventManager_Management` and `GuildEventManager_Marketplace` ship in the same package too; the guild master switches them on, and switched-off modules are not loaded (LoadOnDemand)
+- Modules: `GuildEventManager_PvP` (guild honor, blood debts, war drums, warbands, duels of honor, oaths, bounties with Most Wanted, target alarm, season results) and `GuildEventManager_PvE` (raids: roles, dual spec, line-up with drag & drop, buffs, raid night, Raid-Helper import, raid vs raid (beta) with a window in the raid and pull for all raids) are always on. Since 1.1 `GuildEventManager_Fishing`, `GuildEventManager_Holidays`, `GuildEventManager_Management` and `GuildEventManager_Marketplace` ship in the same package too; the guild master switches them on, and switched-off modules are not loaded (LoadOnDemand)
 - Diagnostics: `/gem errors` and `/gem debug perf` (how often the expensive parts ran and how long they took) – please add both to bug reports
 - Languages: English, Deutsch, Français, Español, Italiano, Português
 - Changes: [CHANGELOG.md](CHANGELOG.md)

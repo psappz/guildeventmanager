@@ -15,6 +15,7 @@ No website. No Discord bot. No server. Everything happens inside the game, over 
 - 🏆 **Guild points (GP)** for taking part, leading and winning – plus personal deeds like reaching level 60
 - 📅 **Events with sign-ups**, reminders, checklists, recurring dates and a guild calendar
 - 🐉 **A complete raid planner** for Barrow Deeps, Hyjal Summit and Onyxia's Lair
+- 🏁 **Raid vs raid (beta):** your raids race each other – live or against the earlier times
 - ⚔️ **Open-world PvP for the whole guild:** blood debts, bounties, WANTED posters, war drums, duels of honour
 - 🎯 **Most Wanted:** the guild's arch-enemies – the guild pays for every single kill
 - 🎄 **Every holiday becomes a guild contest** – Winter Veil, Lunar Festival, Love is in the Air
@@ -68,6 +69,20 @@ Most of what we do in WoW, we do alone: levelling, fishing, gathering gold, figh
 - **Raid-Helper import** from Discord, **export** back to Discord.
 
 ![Raid night](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/Raid_Event_Manager.png)
+
+---
+
+## 🏁 NEW (beta): Raid vs raid
+
+Big guild with two Hyjal raids and four Barrow Deeps raids a week? **Let them race.**
+
+- **Live:** raids that start together race boss by boss – one click starts the **pull timer in every raid at once** (DBM, BigWigs or the game's countdown).
+- **Challenge:** later raids race against the times of the earlier ones – like a ghost in a racing game. The first raid of the week races against last week's best.
+- **A small window in the raid:** clock, the other raids with their bosses and the gap, raid DPS (best boss, last boss, all bosses) and top DPS.
+- **Short names** for every raid, **guild records**, **GP for the winner of the week** and two new guild achievements.
+- Numbers come from the game's own damage meter after each boss.
+
+**Beta – please help:** after a raid type `/gem raidtest`, copy the log and send it with the GitHub form "Raid test". Thank you!
 
 ---
 
@@ -174,6 +189,10 @@ Your guild has its own traditions? **Write a module for them.** The modules abov
 
 ---
 
+## ✨ New in 1.2
+
+- **Raid vs raid (beta)** – raids of the same raid in one week race each other, live or against the earlier times, with a window in the raid and a pull timer for all raids. Please send the raid test log (`/gem raidtest`).
+
 ## ✨ New in 1.1
 
 - **One download:** Fishing, Holidays, Management and Marketplace are included. *Installed a module separately before? Uninstall it in the CurseForge app – your data stay.*
@@ -200,6 +219,7 @@ Your guild has its own traditions? **Write a module for them.** The modules abov
 | `/gem raid` | raid overview |
 | `/gem raid yes` · `tentative` · `late` · `bench` · `no` | answer for the next raid |
 | `/gem raid import` | import a Raid-Helper sign-up |
+| `/gem raidtest` | raid test log of the raid vs raid beta – please send it on GitHub |
 | `/gem pvp` | PvP page |
 | `/gem drum help` · `rally` · `attack` [text] | war drum / storm bell for the guild |
 | `/gem bounty [name] [GP]` | put a bounty on an enemy |
