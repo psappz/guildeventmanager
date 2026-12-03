@@ -1,75 +1,133 @@
 # GuildEventManager
 
-**Play together, even when you play alone.** GuildEventManager is an addon for WoW Forever that brings your guild together. It turns what every member does into something the whole guild shares – and gives guild leaders the tools to run events, raids and the guild itself.
+## Your guild. One addon. Everything in the game.
 
-No website, no Discord bot, no server: everything happens inside the game, for Horde and Alliance.
+**Events, raids, PvP, holidays, contests, achievements, members, ranks and a guild market – GuildEventManager turns a list of names into a guild that plays together.** Built for WoW Forever, for Horde and Alliance, in six languages.
+
+No website. No Discord bot. No server. Everything happens inside the game, over your guild's own addon channel.
 
 ![The guild overview](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_event_manager_main_overview.png)
 
 ---
 
-## What is it?
+## ⚡ At a glance
 
-Most of what we do in WoW, we do alone: levelling, fishing, gathering gold, fighting in the open world. GuildEventManager notices it, shares it with your guild and compares it with your guildmates. **Every solo activity becomes a guild activity.**
+- 🏆 **Guild points (GP)** for taking part, leading and winning – plus personal deeds like reaching level 60
+- 📅 **Events with sign-ups**, reminders, checklists, recurring dates and a guild calendar
+- 🐉 **A complete raid planner** for Barrow Deeps, Hyjal Summit and Onyxia's Lair
+- ⚔️ **Open-world PvP for the whole guild:** blood debts, bounties, WANTED posters, war drums, duels of honour
+- 🎯 **Most Wanted:** the guild's arch-enemies – the guild pays for every single kill
+- 🎄 **Every holiday becomes a guild contest** – Winter Veil, Lunar Festival, Love is in the Air
+- 🎣 **Sunday fishing tournament** with your own guild ranking
+- 🥇 **Live contests** with standings for everyone, teams up to 40 and a referee
+- 🛡️ **36 guild achievements** in bronze, silver, gold and legendary – with a trophy wall
+- 👥 **Mains and twinks, org chart, rank care** – the leadership stays in control
+- 🛒 **Guild market:** who can craft it, what's in the guild bank
+- 🧭 **Guided setup** for guild masters – ready in five minutes
 
-- You earn **guild points (GP)** for taking part, organising and winning – and for your own deeds, like reaching level 60 or bringing gold to the guild bank.
-- Rankings show who did the most this season. The **guild banner** grows with what the whole guild achieved.
-- **Guild achievements** in bronze, silver, gold and legendary are unlocked together – every step puts a trophy on the guild's trophy wall.
+---
+
+## 🏆 Every solo activity becomes a guild activity
+
+Most of what we do in WoW, we do alone: levelling, fishing, gathering gold, fighting in the open world. GuildEventManager notices it, shares it with the guild and compares it with your guildmates.
+
+- **Guild points (GP)** for every event you join, lead or win – and for your own **deeds**: reaching level 60 (the second and third of a class get a bonus – or a penalty), bringing gold to the guild bank.
+- **Seasons** with rankings, a podium and a **guild banner** that grows with everything the guild achieved together.
+- **Honour book:** every point, who gave it and why – transparent for everyone.
+- **Personal achievements and 36 guild achievements** in four tiers. Every step puts a trophy on the guild's trophy wall and a plaque on everyone's screen.
 
 ![Guild achievements](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_achievements.png)
 
 ![The guild banner](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_banner.png)
 
+![The honour book](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/honour_book.png)
+
 ---
 
-## For PvP guilds: the open world is your battlefield
+## 📅 Events that run themselves
 
-On PvP realms, guilds coordinate their open-world PvP with GuildEventManager.
+- **Sign-ups** with yes / tentative / late / bench / no and comments.
+- **Reminders** before the start, with a **checklist** (potions, reagents, repair) and a click to invite everyone.
+- **Recurring events** – "every Sunday 14:00" – and a **calendar** in the side bar (WoW Forever has no calendar of its own).
+- **Event leaders** with their own rights, several leaders per event, rights per rank.
+- **Points templates** – the guild master decides once what taking part, leading and winning is worth.
+- **Invitations** reach every member, even without the window open.
 
-- **Blood debt:** a guildmate was killed? His killer owes the guild – take revenge within 7 days and earn GP for it.
-- **Bounties and WANTED posters:** put a price on an enemy's head – paid from the GP you earned yourself. Whoever in the guild takes him down collects it.
-- **Most Wanted:** the leadership puts the worst enemies of the guild on a list that never expires – the guild pays for every kill, and the poster counts how often he went down.
-- **War drum / storm bell:** call the guild to your position with one click – everyone gets a waypoint.
-- **Duels of honour and oaths** with witnesses, a PvP season with a podium and kill statistics.
+![Creating an event](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/create_new_event.png)
 
-![PvP overview: war drum, blood debts, honor roll](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_pvp.png)
+---
+
+## 🐉 Raid nights without spreadsheets
+
+- Raid templates for **The Barrow Deeps, Hyjal Summit and Onyxia's Lair** – raids are data, new ones come as they open.
+- **Roles and dual spec** ("Healer · can also Range") and comments at sign-up.
+- **Line-up by drag & drop**, groups 1–8 and the bench.
+- **Buffs, debuffs and utility at a glance:** who brings Fortitude, Kings, Windfury, Fear Ward – and what is missing.
+- **Boss set-ups and assignments** per boss – everyone sees his own task.
+- **Invite and sort the raid with one click.** Lockout and Drakefire Amulet check before Onyxia.
+- **Raid-Helper import** from Discord, **export** back to Discord.
+
+![Raid night](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/Raid_Event_Manager.png)
+
+---
+
+## ⚔️ For PvP guilds: the open world is your battlefield
+
+- **Guild honour:** GP for every open-world kill, with daily limits.
+- **Blood debt:** a guildmate was killed? His killer owes the guild – take revenge within 7 days and collect GP.
+- **Bounties and WANTED posters:** put a price on an enemy's head with your own GP. Posters slide in with race, class, level, where he was last seen – and a **live 3D model** when he is in sight. Guildmates can add to the reward; a group that kills him together shares it.
+- **Most Wanted:** the leadership names the guild's arch-enemies. Their bounty never expires, **the guild pays for every kill**, and the poster counts how often he went down.
+- **Public enemies:** an enemy who killed several guildmates is flagged – one click puts a guild bounty on him.
+- **Target alarm:** a wanted enemy, your killer or an enemy on your watch list comes into view? Sound, alarm window and one click to target him.
+- **War drum / storm bell:** call the guild to your position – everyone gets a waypoint on the map.
+- **Warbands and defences:** raids into enemy land with goals to tick off, and guild defences.
+- **Duels of honour (Mak'gora) and oaths** with witnesses and stakes.
+- **PvP season** with podium, kill statistics, battleground and open-world counts.
+
+![PvP overview: war drum, blood debts, honour roll](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_pvp.png)
 
 ![WANTED posters](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/gem_wanted_posters.png)
 
 ---
 
-## Every holiday becomes a contest among friends
+## 🎄 Every holiday becomes a contest among friends
 
-Winter Veil, Lunar Festival, Love is in the Air: GuildEventManager turns each seasonal holiday into a competition with your own guild. Hand out gifts, play Secret Santa, fight snowball battles and duels, hunt the Greench – with live standings and points for the winners. *(Holidays module)*
+- **Feast of Winter Veil:** gift giving at the tree on the 25th, **Secret Santa** drawn by the addon, **snowball fights** and timed **snowball duels** (most hits wins), the **hunt for the Greench**.
+- **Lunar Festival:** visit the elders together, guild meeting.
+- **Love is in the Air:** the guild ball.
+- Live standings, points for the winners – the guild master unlocks the PvP and PvE parts.
 
 ![Holidays module](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/gem_module_wow_holidays.png)
 
-The same goes for the **Sunday fishing tournament**: your guild runs its own ranking alongside the official one. *(Fishing module)*
+---
+
+## 🎣 The Sunday fishing tournament – with your own guild ranking
+
+- Every **Speckled Tastyfish** you catch counts **live** for the guild during the Stranglethorn Fishing Extravaganza.
+- Places 1–3 and an **official win** bring GP.
+- Your own **fishing contests**, **fishing PvP** in teams or whole raids, and **Anglergeddon** – the whole guild against one goal.
 
 ![Fishing module](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/gem_fishing_module.png)
 
 ---
 
-## Run events and raids – and see how they went
+## 🥇 Live contests for everything
 
-- **Events:** sign-ups with yes / tentative / late / bench / no, reminders with checklists, recurring events and a calendar.
-- **Raids:** templates for Barrow Deeps, Hyjal Summit and Onyxia's Lair · roles and dual spec · lineup by drag & drop · buffs, debuffs and assignments at a glance · invite and sort the raid with one click · Raid-Helper import.
-- **Contests:** live standings for everyone, teams up to 40, the event leader as referee – and when it ends, everyone sees the result at once.
-- **Measure performance:** who took part, who led, who won – everything lands in the guild's honour book and in the rankings.
-
-![Creating an event](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/create_new_event.png)
-
-![Raid night](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/Raid_Event_Manager.png)
-
-![The honour book](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/honour_book.png)
+- **Live standings** for every participant, updated as it happens.
+- **Teams up to 40**, group bonuses, **common goals** ("150 kills together").
+- The **event leader is the referee:** one click ends the counting, one click awards the points – and everyone gets the final result with a big announcement.
+- **Measure performance:** who took part, who led, who won – everything lands in the honour book.
 
 ---
 
-## Keep your guild organised
+## 👥 Keep your guild organised
 
-- Members list with **mains and twinks** – the leadership and the guild ranks decide who is who.
-- **Organisation chart** with functions such as raid lead, class leads, guild bank.
-- **Rank care:** GuildEventManager suggests ranks for twinks and inactive members – you click them through in Blizzard's guild window.
+- **Mains and twinks:** all characters of a player count as one person. **The leadership decides** – and the guild ranks do too.
+- **Characters outside the guild** – only for the leadership, only from players who share them.
+- **Org chart** with functions: raid lead, class leads, human resources, finance, recruiting, your own.
+- **Guild structure:** what each rank means – leadership, raiders, twinks, bank, trial, inactive.
+- **Rank care:** suggestions for twinks, inactive members and the purge – you click them through in Blizzard's own guild window.
+- **Member files** (Management module): joined, trial period, activity of the last four weeks and **promotion suggestions** by your own rules.
 
 ![Members with mains, twinks and functions](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/member_management_enhanced_roles.png)
 
@@ -77,28 +135,38 @@ The same goes for the **Sunday fishing tournament**: your guild runs its own ran
 
 ---
 
-## Start in 3 steps
+## 🛒 The guild market
 
-1. **Install** GuildEventManager – every member who wants to take part.
-2. **Guild master:** type `/gem`. A guided setup walks you through activation, event rights, points, PvP and raids – and gives you a ready-made message and Discord post for your guild.
-3. **Done.** Members' addons switch on by themselves. The "?" at the top explains every page.
+- **"Who can make it?"** – search any item or recipe and see who in the guild knows it, with materials and who is online.
+- **Gaps of the guild:** professions nobody has – and recipes only one person knows.
+- **Guild stock** from the guild bank and from bank characters, with the date it was read.
 
-*Why an activation code?* Nothing is sent until the guild master puts a short code into the guild information. Only he can do that – so the guild leadership decides whether the guild uses GuildEventManager.
+![Marketplace: who can make it?](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/Search_Recipes_across_guild.png)
 
 ---
 
-## Modules – included, the guild master switches them on
+## 🧭 Start in 3 steps
 
-All modules come with the one download. The guild master switches on the ones his guild wants – in the guided setup or under Settings » Modules – and they are switched on for every member. Switched-off modules are not even loaded.
+1. **Install** GuildEventManager – every member who wants to take part.
+2. **Guild master:** type `/gem`. The **guided setup** walks you through activation, event rights, points, PvP and raids, modules and ranks – and hands you a ready-made guild chat line, message of the day and **Discord post** with the download link.
+3. **Done.** Members' addons switch on by themselves. Officers get a short introduction. The "?" at the top explains every page.
 
-<p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/fishing.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Fishing</strong> – guild scoring at the Sunday fishing tournament, your own fishing contests, fishing PvP and Anglergeddon.</p>
+*Why an activation code?* Nothing is sent until the guild master puts a short code into the guild information. Only he can do that – so the guild leadership decides whether the guild uses GuildEventManager. Not activated yet? Members can still open the window and look around in a **preview**.
+
+---
+
+## 🧩 Modules – all included, the guild master switches them on
+
+One download. The guild master switches on what his guild wants – switched-off modules are not even loaded.
+
+<p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/fishing.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Fishing</strong> – guild scoring at the Sunday tournament, your own fishing contests, fishing PvP and Anglergeddon.</p>
 <p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/holidays.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Holidays</strong> – Winter Veil (gift giving, Secret Santa, snowball fights and duels, Greench hunt), Lunar Festival, Love is in the Air.</p>
 <p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/management.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Management</strong> – member files for the leadership, activity of the last four weeks, promotion suggestions.</p>
 <p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/marketplace.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Marketplace</strong> – "Who can make it?" with materials, gaps of the guild, guild stock from guild bank and bank characters.</p>
 
-![Marketplace: who can make it?](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/Search_Recipes_across_guild.png)
+**PvP and raids are always on.**
 
-## Build your own module
+## 🛠️ Build your own module
 
 Your guild has its own traditions? **Write a module for them.** The modules above use only the public API – the same one your module gets: event types, contests with live standings, GP and achievements, your own page and settings, messages to the guild.
 
@@ -106,30 +174,30 @@ Your guild has its own traditions? **Write a module for them.** The modules abov
 
 ---
 
-## New in 1.1
+## ✨ New in 1.1
 
-- **One download:** Fishing, Holidays, Management and Marketplace are included – the guild master switches them on, switched-off modules are not even loaded. *Installed a module separately before? Uninstall it in the CurseForge app; your data stay.*
+- **One download:** Fishing, Holidays, Management and Marketplace are included. *Installed a module separately before? Uninstall it in the CurseForge app – your data stay.*
 - **Most Wanted** – bounties that never expire and pay for every kill
-- **Faster:** less stutter from guild achievements, PvP evenings and the poster carousel
+- **Smoother:** less stutter from achievements, menu badges and the poster carousel; contest scores no longer wait behind a long sync
 - **Ranks decide** about main and twink when the leadership has not linked them
-- **Smoother window:** menu badges, contest messages and the Marketplace do less work – contest scores no longer wait behind a long sync
 
 ---
 
-## Good to know
+## ❓ Good to know
 
 - **Does everyone need it?** Everyone who wants to sign up and collect GP. Members without the addon can still join events in the game.
 - **Is anything sent outside the game?** No. The addon talks only over the guild's addon channel.
 - **Built for WoW Forever.** It uses no combat log and stays out of the way in combat.
+- **Your look:** Horde and Alliance colours, the guild's own tabard as banner, a minimap button, big messages or chat only – your choice.
 - **Languages:** English, Deutsch, Français, Español, Italiano, Português.
 
-## Commands
+## ⌨️ Commands
 
 | Command | What it does |
 |---|---|
 | `/gem` | open the main window |
 | `/gem events` · `/gem ach` · `/gem banner` · `/gem ledger` | open a page directly |
-| `/gem raid` | raid overview (PvE) |
+| `/gem raid` | raid overview |
 | `/gem raid yes` · `tentative` · `late` · `bench` · `no` | answer for the next raid |
 | `/gem raid import` | import a Raid-Helper sign-up |
 | `/gem pvp` | PvP page |
@@ -138,7 +206,7 @@ Your guild has its own traditions? **Write a module for them.** The modules abov
 | `/gem watch [name]` | put an enemy on your watch list (or take him off) |
 | `/gem duel [opponent] [witness] [stake]` · `/gem witness` | duel of honour |
 | `/gem oath [1-3] [text]` | swear an oath |
-| `/gem market [item]` | Marketplace module: who in the guild can make it? |
+| `/gem market [item]` | who in the guild can make it? |
 | `/gem minimap` | show or hide the minimap button |
 | `/gem errors` · `/gem debug perf` | error log and performance counters – please add them to bug reports |
 
