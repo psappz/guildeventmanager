@@ -1,0 +1,43 @@
+name: Raid test (Raid vs raid beta)
+description: Send the raid test log after a raid evening (/gem raidtest in the game).
+title: "Raid test: "
+labels: ["raid-test", "beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing **Raid vs raid**! / Danke fürs Testen von **Raid gegen Raid**!
+        In the game: type `/gem raidtest`, press **Ctrl+A** and **Ctrl+C**, then paste everything below.
+        Im Spiel: `/gem raidtest` eingeben, **Strg+A** und **Strg+C** drücken, dann alles unten einfügen.
+  - type: dropdown
+    id: raid
+    attributes:
+      label: Raid
+      options:
+        - The Barrow Deeps
+        - Hyjal Summit
+        - Onyxia's Lair
+        - other / andere
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Your role in the raid / Deine Rolle im Raid
+      options:
+        - Raid lead / Raidleiter
+        - Assistant / Assistent
+        - Member / Mitglied
+  - type: textarea
+    id: log
+    attributes:
+      label: Raid test log (/gem raidtest)
+      description: Paste the whole text here. / Den ganzen Text hier einfügen.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What did you notice? / Was ist dir aufgefallen?
+      description: Optional – wrong numbers, the window in the raid, the pull timer …
