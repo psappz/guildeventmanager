@@ -160,6 +160,10 @@ Big guild with two Hyjal raids and four Barrow Deeps raids a week? **Let them ra
 - **Guild stock** from the guild bank and bank characters, with the date it was read.
 - *Works with AtlasLoot, QuestieDB, RecipeManager and Auctionator – the more of them you have, the more you see.*
 
+![Guild market: all 243 Enchanting recipes – 137 the guild knows, 106 it lacks. Enchant Weapon – Crusader is picked: materials with the guild stock, who can make it (whisper), where to get the recipe (drop, auction house price) and the shopping selection at the bottom that adds up what is missing.](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/Guild_market_recipes.png)
+
+*All 243 Enchanting recipes – the 137 your guild knows and the 106 it lacks. Pick one to see its materials with the guild stock, who can make it and where to get the recipe; tick recipes and the selection at the bottom adds up what is missing.*
+
 ---
 
 ## 🧭 Start in 3 steps
