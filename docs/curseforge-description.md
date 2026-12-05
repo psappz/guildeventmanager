@@ -23,7 +23,7 @@ No website. No Discord bot. No server. Everything happens inside the game, over 
 - 🥇 **Live contests** with standings for everyone, teams up to 40 and a referee
 - 🛡️ **36 guild achievements** in bronze, silver, gold and legendary – with a trophy wall
 - 👥 **Mains and twinks, org chart, rank care** – the leadership stays in control
-- 🛒 **Guild market:** who can craft it, what's in the guild bank
+- 🛒 **Guild market:** every recipe of every profession – who can craft it, what it needs, where to get it
 - 🧭 **Guided setup** for guild masters – ready in five minutes
 
 ---
@@ -152,11 +152,13 @@ Big guild with two Hyjal raids and four Barrow Deeps raids a week? **Let them ra
 
 ## 🛒 The guild market
 
-- **"Who can make it?"** – search any item or recipe and see who in the guild knows it, with materials and who is online.
-- **Gaps of the guild:** professions nobody has – and recipes only one person knows.
-- **Guild stock** from the guild bank and from bank characters, with the date it was read.
-
-![Marketplace: who can make it?](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/Search_Recipes_across_guild.png)
+- **Every recipe of a profession** – the ones your guild knows and the ones nobody knows yet, with filters: guild · missing · buyable.
+- **Everything about a recipe:** materials with the guild stock, who can make it (online first, whisper with one click) and where it comes from – trainer, vendor, drop, quest or auction house price.
+- **Search all professions** by recipe or material.
+- **Shopping made easy:** tick recipes, type how many – the materials are added up with what's missing. Post it in guild chat or send it to Auctionator as a shopping list.
+- **Gaps of the guild:** professions nobody has, and recipes only one character knows.
+- **Guild stock** from the guild bank and bank characters, with the date it was read.
+- *Works with AtlasLoot, QuestieDB, RecipeManager and Auctionator – the more of them you have, the more you see.*
 
 ---
 
@@ -177,7 +179,7 @@ One download. The guild master switches on what his guild wants – switched-off
 <p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/fishing.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Fishing</strong> – guild scoring at the Sunday tournament, your own fishing contests, fishing PvP and Anglergeddon.</p>
 <p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/holidays.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Holidays</strong> – Winter Veil (gift giving, Secret Santa, snowball fights and duels, Greench hunt), Lunar Festival, Love is in the Air.</p>
 <p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/management.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Management</strong> – member files for the leadership, activity of the last four weeks, promotion suggestions.</p>
-<p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/marketplace.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Marketplace</strong> – "Who can make it?" with materials, gaps of the guild, guild stock from guild bank and bank characters.</p>
+<p><img src="https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/media/modules/marketplace.png" width="64" style="vertical-align:middle">&nbsp;&nbsp;<strong>Marketplace</strong> – every recipe of the guild's professions with materials, sources and a shopping selection, gaps of the guild, guild stock from guild bank and bank characters.</p>
 
 **PvP and raids are always on.**
 
@@ -188,6 +190,11 @@ Your guild has its own traditions? **Write a module for them.** The modules abov
 👉 **[Developer guide: building modules](https://github.com/psappz/guildeventmanager/blob/main/docs/MODULES.md)** – step by step, with examples, a test checklist and autocomplete for your editor.
 
 ---
+
+## ✨ New in 1.3
+
+- **Guild market reworked** – every recipe of a profession right in the main window, also the ones nobody in the guild knows, with materials, sources (trainer, vendor, drop, quest, auction house) and a shopping selection that adds up the materials. Uses AtlasLoot, QuestieDB, RecipeManager and Auctionator when installed.
+- **Renamed mains** no longer show up under their old name.
 
 ## ✨ New in 1.2
 

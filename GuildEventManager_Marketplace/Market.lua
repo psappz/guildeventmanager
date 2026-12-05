@@ -138,6 +138,9 @@ local NAMES = {
   MK_P_COOK = { "Cooking", "Kochkunst", "Cuisine", "Cocina", "Cucina", "Culinária" },
   MK_P_FA = { "First Aid", "Erste Hilfe", "Secourisme", "Primeros auxilios", "Primo Soccorso", "Primeiros Socorros" },
   MK_P_FISH = { "Fishing", "Angeln", "Pêche", "Pesca" },
+  -- 5.12.: poisons (rogues) were kept under the name of the client that sent them ("Gifte" in an English client);
+  -- not in PROF_KEYS: nobody is missing a class skill
+  MK_P_POISON = { "Poisons", "Gifte", "Venenos", "Veleni" },
 }
 local byName = {}
 for key, list in pairs(NAMES) do for _, n in ipairs(list) do byName[n:lower()] = key end end

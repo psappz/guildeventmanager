@@ -550,6 +550,6 @@ Why: "Mak'gora" means a duel to the death in WoW Hardcore. Our duel of honor is 
 | GuildEventManager_Fishing | psappz | in the package, switched on by the guild master: fishing contests: guild scoring at the Stranglethorn tournament, own contest, PvP teams, Anglergeddon – the example of a module built only on the public API |
 | GuildEventManager_Holidays | psappz | in the package: Winter Veil, Lunar Festival, Love is in the Air, with PvP/PvE areas |
 | GuildEventManager_Management | psappz | in the package: member files, activity, promotion suggestions, voluntary details |
-| GuildEventManager_Marketplace | psappz | in the package: book of professions, guild stock (guild bank, bank characters) |
+| GuildEventManager_Marketplace | psappz | in the package: every recipe of the guild's professions with materials, sources and selection (uses AtlasLoot, QuestieDB, RecipeManager, Auctionator when installed), guild stock (guild bank, bank characters) |
 
 *Your module here – open an issue.*

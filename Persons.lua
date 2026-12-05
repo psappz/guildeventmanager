@@ -139,6 +139,32 @@ local function build()
     while index[m] and not seen[m] do seen[m] = true; m = index[m] end
     index[alt] = (m ~= alt) and m or nil
   end
+  -- 1.3: a main that is no longer in the guild (renamed, left) is nobody's
+  -- person any more ("gschissana kibl" stood for a renamed character, with the
+  -- rank of another character of the person). Its characters that are in the
+  -- guild form the person; a normal rank before a twink rank, then the highest
+  -- rank becomes the main. Only with a roster, else everything looks gone.
+  if next(G.roster) then
+    local orphans = {}
+    for alt, m in pairs(index) do
+      if not G.roster[m] then orphans[m] = orphans[m] or {}; table.insert(orphans[m], alt) end
+    end
+    for _, alts in pairs(orphans) do
+      local best
+      for _, x in ipairs(alts) do
+        local r = G.roster[x]
+        if r then
+          if not best then best = x
+          else
+            local tb, tx = inTwinkRank(best), inTwinkRank(x)
+            local rb, rx = G.roster[best].rankIndex or 99, r.rankIndex or 99
+            if (tb and not tx) or (tb == tx and (rx < rb or (rx == rb and x < best))) then best = x end
+          end
+        end
+      end
+      for _, x in ipairs(alts) do index[x] = (best and x ~= best) and best or nil end
+    end
+  end
 end
 
 -- The person's key (the main) for any character key
@@ -322,6 +348,8 @@ function P.Login()
     end
   end
   if not a.main or (a.chars[a.main] == nil) then a.main = me; new = true end
+  -- 1.3: the main was renamed or left the guild: this character takes over
+  if a.main ~= me and next(G.roster) and not G.roster[a.main] then a.main = me; new = true end
   if new then a.v = U.Now() end
   -- remember level and class of this character (for the leadership's view of
   -- twinks outside the guild)
