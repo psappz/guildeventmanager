@@ -196,6 +196,9 @@ end
 local function readModern()
   local T = C_TradeSkillUI
   if not (T and T.GetAllRecipeIDs) then return nil end
+  -- 6.12.: a linked profession (chat link, guild roster, guild crafting) shows
+  -- another player's recipes: never read it into the own book
+  if safe(T.IsTradeSkillLinked) or safe(T.IsTradeSkillGuild) or safe(T.IsTradeSkillGuildMember) or safe(T.IsNPCCrafting) then return nil end
   local prof, rank, max
   local info = safe(T.GetBaseProfessionInfo) or safe(T.GetChildProfessionInfo)
   if type(info) == "table" then
@@ -246,18 +249,39 @@ local function same(a, b)
   return true
 end
 
+-- keys of the own professions, for the receivers to drop the others
+local function ownKeys(b)
+  local out = {}
+  for k in pairs(b.profs) do out[#out + 1] = k end
+  table.sort(out)
+  return out
+end
+
 local function send(prof)
   local b = mine()
   local p = b.profs[prof]
   if not p or not API.CanSend() then return end
-  API.Send(MOD, "PROF", { p = prof, r = p.r, m = p.m, ids = p.ids, v = b.v })
+  API.Send(MOD, "PROF", { p = prof, r = p.r, m = p.m, ids = p.ids, v = b.v, all = ownKeys(b) })
 end
 
 function K.ReadSkills()
   local b, changed = mine(), false
-  for name, x in pairs(readSkills()) do
+  local skills = readSkills()
+  for name, x in pairs(skills) do
     local p = b.profs[name] or { ids = {} }
     if p.r ~= x.r or p.m ~= x.m then p.r, p.m = x.r, x.m; b.profs[name] = p; changed = true; K.dirty = K.dirty or {}; K.dirty[name] = true end
+  end
+  -- 6.12.: a profession the player does not have (stored from another
+  -- player's window, or unlearned) leaves the book; only when the skill list was read
+  if next(skills) then
+    for name in pairs(b.profs) do
+      if not skills[name] then
+        b.profs[name] = nil; changed = true
+        K.dirty = K.dirty or {}
+        local any = next(b.profs)
+        if any then K.dirty[any] = true else K.dropAll = true end
+      end
+    end
   end
   if changed then b.v = API.Now() end
 end
@@ -266,6 +290,8 @@ function K.ReadWindow()
   local prof, rank, max, ids = readWindow()
   if not prof then return end
   prof = K.ProfKey(prof) or prof
+  local own = readSkills()
+  if next(own) and not own[prof] then return end
   local b = mine()
   local p = b.profs[prof] or { ids = {} }
   if p.r ~= rank or p.m ~= max or not same(p.ids or {}, ids) then
@@ -281,12 +307,21 @@ end
 local function sendChanged()
   for prof in pairs(K.dirty or {}) do send(prof) end
   K.dirty = nil
+  if K.dropAll and API.CanSend() then API.Send(MOD, "PROF", { none = true, v = mine().v, all = {} }); K.dropAll = nil end
 end
 
 API.Listen(MOD, "PROF", function(data, from)
-  if type(data) ~= "table" or type(data.p) ~= "string" or not from or from == API.PlayerKey() then return end
+  if type(data) ~= "table" or not from or from == API.PlayerKey() then return end
   local d = K.Data()
   local b = d.book[from] or { v = 0, profs = {} }
+  -- 6.12.: the sender's own professions; every other one is gone
+  if type(data.all) == "table" then
+    local keep = {}
+    for _, k in ipairs(data.all) do if type(k) == "string" then keep[K.ProfKey(k) or k] = true end end
+    if type(data.p) == "string" then keep[K.ProfKey(data.p) or data.p] = true end
+    for k in pairs(b.profs) do if not keep[k] then b.profs[k] = nil end end
+  end
+  if type(data.p) ~= "string" then d.book[from] = b; API.Refresh(); return end
   local ids = {}
   for _, x in ipairs(type(data.ids) == "table" and data.ids or {}) do
     if type(x) == "string" and x:match("^[is]%d+$") and #ids < 600 then ids[#ids + 1] = x end
