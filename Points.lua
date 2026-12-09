@@ -16,29 +16,48 @@ end
 ---------------------------------------------------------------------------
 -- Periods
 ---------------------------------------------------------------------------
--- Start of the running season (from the profile: 2weeks, month, quarter)
+-- Start of the running season (from the profile: month, quarter, or up to a
+-- date the guild leadership sets – the next patch or raid tier; after that
+-- date the seasons are months again). "2weeks" (before 1.4) counts as month.
+local function monthStart(t) return time({ year = t.year, month = t.month, day = 1, hour = 0 }) end
+local function dateSpan(p)
+  local from, to = tonumber(p.seasonFrom), tonumber(p.seasonUntil)
+  if p.season == "date" and from and to and to > from then return from, to end
+end
 function Pts.SeasonStart(now)
   now = now or U.Now()
   local p = ns.Profile.Get()
   local t = date("*t", now)
-  if p.season == "2weeks" then
-    -- fixed 14-day blocks, starting on a Monday (1970-01-05 was a Monday)
-    local base = 4 * DAY
-    return now - ((now - base) % (14 * DAY))
-  elseif p.season == "quarter" then
+  if p.season == "quarter" then
     return time({ year = t.year, month = math.floor((t.month - 1) / 3) * 3 + 1, day = 1, hour = 0 })
   end
-  return time({ year = t.year, month = t.month, day = 1, hour = 0 })
+  local ms = monthStart(t)
+  local from, to = dateSpan(p)
+  if from then
+    if now >= from and now < to then return from end
+    if now >= to and ms < to then return to end   -- the rest of that month after the date
+  end
+  return ms
 end
 
 function Pts.SeasonEnd(now)
   now = now or U.Now()
   local p = ns.Profile.Get()
   local st = Pts.SeasonStart(now)
-  if p.season == "2weeks" then return st + 14 * DAY end
+  local from, to = dateSpan(p)
+  if from and st == from then return to end
   local t = date("*t", st)
   local months = (p.season == "quarter") and 3 or 1
   return time({ year = t.year, month = t.month + months, day = 1, hour = 0 })
+end
+
+-- length of the season starting at st in months (banner thresholds are per month)
+function Pts.SeasonUnits(st)
+  local p = ns.Profile.Get()
+  if p.season == "quarter" then return 3 end
+  local from = dateSpan(p)
+  if from and st == from then return math.max(0.25, (Pts.SeasonEnd(st) - st) / (30.44 * DAY)) end
+  return 1
 end
 
 function Pts.PeriodStart(period)
@@ -46,7 +65,7 @@ function Pts.PeriodStart(period)
   if period == "week" then return now - 7 * DAY end
   if period == "month" then return now - 30 * DAY end
   if period == "season" then return Pts.SeasonStart(now) end
-  if period == "banner" then return now - 28 * DAY end
+  if period == "banner" then return Pts.SeasonStart(now) end
   return 0
 end
 
@@ -189,6 +208,8 @@ C.On("LEDG", function(data, from)
     if type(e) == "table" and e.id and e.who and tonumber(e.amt) and not l[e.id]
       and (selfEntryOk(e, from) or observedOk(e, from) or (manager and not Pts.OverCap(e.amt, from))) then
       e.amt = tonumber(e.amt); e.ts = tonumber(e.ts) or U.Now()
+      local to = ns.Persons.Merged()[e.who]   -- 1.4: from a client that did not merge yet
+      if to then e.who = to end
       l[e.id] = e
       ns.Fire("POINTS_ADDED", e)
       if e.why == "revert" and e.note and l[e.note] then l[e.note].reverted = e.id end
@@ -213,6 +234,37 @@ function Pts.Entries(filter)
   return out
 end
 
+-- 1.3.2: a member who reached 60 could be booked twice ("level 60 (Rogue)" by
+-- himself and later by a member who saw it in the roster before the ledger
+-- had come in). Only the earliest counts (achievements already did so); the
+-- honour book shows only that one. true = a later copy.
+function Pts.IsLaterDing(e)
+  if e.why ~= "ding60" or not e.who then return false end
+  for _, x in pairs(ledger()) do
+    if x ~= e and x.why == "ding60" and x.who == e.who and not x.reverted
+      and ((x.ts or 0) < (e.ts or 0) or ((x.ts or 0) == (e.ts or 0) and tostring(x.id) < tostring(e.id))) then return true end
+  end
+  return false
+end
+
+-- 1.3.2: a marker (0 GP: level 60, character at 60, first death, guild bank
+-- gold) gives its GP through achievements, which are worked out and not
+-- booked. What came of a marker: names, GP (nil if nothing).
+function Pts.MarkerResult(e)
+  if not (Pts.MARKERS[e.why] and tonumber(e.amt) == 0 and e.who) then return nil end
+  local earned = ns.Achievements.Earned() or {}
+  local p = ns.Persons.MainOf(e.who) or e.who
+  local names, pts = {}, 0
+  for _, a in ipairs(earned[p] or earned[e.who] or {}) do
+    if (a.ts or 0) == (e.ts or 0) and a.def then
+      names[#names + 1] = ns.Achievements.Name(a.def)
+      pts = pts + (tonumber(a.pts) or 0)
+    end
+  end
+  if #names == 0 then return nil end
+  return table.concat(names, ", "), pts
+end
+
 -- Totals per member for a period: { [key] = { total, pots = { pot = n } } }
 -- The ach pot is not in the ledger: achievements are worked out from it.
 -- 1.0.1: results are cached. A cached result stays valid while the ledger,
@@ -225,6 +277,50 @@ local tCache = {}
 local function cacheOk(c, since, ach)
   return c and c.ver == Pts.ver and c.led == ledger() and c.pver == (ns.Persons.ver or 0) and c.ach == ach
     and since >= c.since and since <= c.minTs
+end
+
+-- 1.4: PvP GP count up to a cap per person and season (profile pvpCap, in GP;
+-- 0 = no cap). Bounties are left out: they only move GP between members.
+-- Returns the share of an entry that counts (in the entry's own unit).
+local effCache
+local function honorEff()
+  local led = ledger()
+  local cap = tonumber(ns.Profile.Get().pvpCap) or 0
+  local c = effCache
+  if c and c.ver == Pts.ver and c.led == led and c.pver == (ns.Persons.ver or 0) and c.cap == cap then return c.map end
+  local map = {}
+  if cap > 0 then
+    local list = {}
+    for _, e in pairs(led) do
+      if e.pot == "honor" and e.why ~= "bounty" and (tonumber(e.amt) or 0) ~= 0 then list[#list + 1] = e end
+    end
+    table.sort(list, function(a, b)
+      if (a.ts or 0) ~= (b.ts or 0) then return (a.ts or 0) < (b.ts or 0) end
+      return tostring(a.id) < tostring(b.id)
+    end)
+    local w = ns.Profile.Weight("honor")
+    local sum, memo = {}, {}
+    for _, e in ipairs(list) do
+      local who = ns.Persons.MainOf(e.who) or e.who
+      local h = math.floor((e.ts or 0) / 3600)
+      local st = memo[h]; if not st then st = Pts.SeasonStart(e.ts or 0); memo[h] = st end
+      local k = tostring(who) .. "|" .. st
+      local have = sum[k] or 0
+      local gp = e.amt * w
+      local eff = gp
+      if gp > 0 and have + gp > cap then eff = math.max(0, cap - have) end
+      sum[k] = have + eff
+      if eff ~= gp then map[e] = (w ~= 0) and eff / w or 0 end
+    end
+  end
+  effCache = { ver = Pts.ver, led = led, pver = ns.Persons.ver or 0, cap = cap, map = map }
+  return map
+end
+-- amount of an entry that counts, and whether the cap cut it
+function Pts.Counts(e)
+  local v = honorEff()[e]
+  if v == nil then return e.amt, false end
+  return v, true
 end
 
 local function addTo(res, who, pot, amt)
@@ -244,7 +340,7 @@ function Pts.Totals(period)
   for _, e in pairs(ledger()) do
     local ts = e.ts or 0
     if ts >= since then
-      addTo(res, ns.Persons.MainOf(e.who), e.pot, e.amt)
+      addTo(res, ns.Persons.MainOf(e.who), e.pot, (Pts.Counts(e)))
       if ts < minTs then minTs = ts end
     end
   end
@@ -283,36 +379,142 @@ function Pts.GuildTotal(period)
 end
 
 ---------------------------------------------------------------------------
--- Clan banner (Horde) / order banner (Alliance): honor + event points of the
--- whole guild in the last 28 days. Level 1..4, thresholds from the profile.
+-- Clan banner (Horde) / order banner (Alliance), 1.4: the GP of the whole
+-- guild in the running season (PvP after the cap, achievements included,
+-- bounties left out); every season starts at 0. Thresholds are per month in
+-- the profile (banner) and grow with longer seasons. A season that ends
+-- legendary sets the next one's goal: its GP projected to a month + 20 %,
+-- rounded down to 500. The leadership can set a season's thresholds before or
+-- during it (profile bannerFor[season start]).
 ---------------------------------------------------------------------------
-local bCache
-function Pts.Banner()
-  local since = Pts.PeriodStart("banner")
-  local value
-  local c = bCache
-  if c and c.ver == Pts.ver and c.led == ledger() and since >= c.since and since <= c.minTs then
-    value = c.value
-  else
-    local t0 = ns.Perf.Start()
-    local minTs = math.huge
-    value = 0
-    for _, e in pairs(ledger()) do
-      local ts = e.ts or 0
-      if ts >= since and (e.pot == "event" or e.pot == "honor") then
-        value = value + e.amt
-        if ts < minTs then minTs = ts end
+Pts.BANNER_FROM = time({ year = 2026, month = 12, day = 1, hour = 0 })   -- no automatic goals before
+
+local svCache
+-- { [season start] = guild GP }
+function Pts.SeasonValues()
+  local ach = ns.Achievements.Earned()
+  local c = svCache
+  if c and c.ver == Pts.ver and c.led == ledger() and c.ach == ach and c.pver == (ns.Persons.ver or 0) then return c.map end
+  local t0 = ns.Perf.Start()
+  local map, memo = {}, {}
+  local function st(ts)
+    local h = math.floor(ts / 3600)
+    local s = memo[h]; if not s then s = Pts.SeasonStart(ts); memo[h] = s end
+    return s
+  end
+  local W = ns.Profile.Weight
+  for _, e in pairs(ledger()) do
+    if e.why ~= "bounty" and (tonumber(e.amt) or 0) ~= 0 then
+      local s = st(e.ts or 0)
+      map[s] = (map[s] or 0) + (Pts.Counts(e)) * W(e.pot)
+    end
+  end
+  for _, list in pairs(ach or {}) do
+    for _, a in ipairs(list) do
+      if (a.pts or 0) ~= 0 then
+        local s = st(a.ts or 0)
+        map[s] = (map[s] or 0) + a.pts * W("ach")
       end
     end
-    bCache = { value = value, ver = Pts.ver, led = ledger(), since = since, minTs = minTs }
-    ns.Perf.Stop("banner", t0)
   end
-  local th = ns.Profile.Get().banner or { 1000, 3000, 6000 }
+  svCache = { map = map, ver = Pts.ver, led = ledger(), ach = ach, pver = ns.Persons.ver or 0 }
+  ns.Perf.Stop("banner", t0)
+  return map
+end
+
+local function base() return ns.Profile.Get().banner or { 1000, 3000, 6000 } end
+local function scaled(th, f)
+  local o = {}
+  for i, v in ipairs(th) do o[i] = (f == 1) and v or math.max(100, math.floor(v * f / 100 + 0.5) * 100) end
+  return o
+end
+
+-- thresholds from a legendary goal: the lower levels keep the ratios of the profile
+function Pts.FromTop(top)
+  local b = base()
+  local o = { 0, 0, top }
+  for i = 2, 1, -1 do
+    local v = math.floor(top * b[i] / math.max(1, b[3]) / 100) * 100
+    if v >= o[i + 1] then v = o[i + 1] - 100 end
+    o[i] = math.max(100 * i, v)
+  end
+  return o
+end
+
+-- the goal a season with this many GP suggests for a season of `units` months
+function Pts.Suggest(perMonth, units)
+  local top = math.max(500, math.floor(perMonth * 1.2 / 500) * 500)
+  return Pts.FromTop(math.floor(top * (units or 1) / 100 + 0.5) * 100)
+end
+
+-- thresholds of the season starting at st; how: "set" | "auto" | "carry" | "base"
+function Pts.Thresholds(st, depth)
+  local p = ns.Profile.Get()
+  local units = Pts.SeasonUnits(st)
+  local set = type(p.bannerFor) == "table" and p.bannerFor[tostring(st)]
+  if type(set) == "table" and #set == 3 then return { set[1], set[2], set[3] }, "set" end
+  depth = depth or 0
+  if st > Pts.BANNER_FROM and depth < 24 then
+    local prev = Pts.SeasonStart(st - 1)
+    if prev < st then
+      local pth = Pts.Thresholds(prev, depth + 1)
+      local pv = Pts.SeasonValues()[prev] or 0
+      local pu = Pts.SeasonUnits(prev)
+      if pv > 0 and pv >= pth[3] then return Pts.Suggest(pv / pu, units), "auto" end
+      return scaled(pth, units / pu), "carry"
+    end
+  end
+  return scaled(base(), units), "base"
+end
+
+-- day of the season (1 on the first day) and its length in days
+local function days(st, en, now)
+  return math.floor((now - st) / DAY) + 1, math.max(1, math.floor((en - st) / DAY + 0.5))
+end
+
+function Pts.Banner()
+  local now = U.Now()
+  local st, en = Pts.SeasonStart(now), Pts.SeasonEnd(now)
+  local value = Pts.SeasonValues()[st] or 0
+  local th, how = Pts.Thresholds(st)
   local level = 1
   for i, v in ipairs(th) do if value >= v then level = i + 1 end end
-  local nextAt = th[level]
-  local from = (level > 1) and th[level - 1] or 0
-  return { level = level, value = value, nextAt = nextAt, from = from }
+  local day, len = days(st, en, now)
+  local proj = value / math.max(1, math.min(day, len)) * len
+  local b = { level = level, value = value, nextAt = th[level], from = (level > 1) and th[level - 1] or 0,
+    th = th, how = how, st = st, en = en, day = day, len = len, left = math.max(0, en - now), proj = proj }
+  -- last week of the season and the goal not reached
+  b.warn = level < 4 and b.left <= 7 * DAY and (th[3] - value) or nil
+  -- the next season: set by the leadership, else what this one suggests (taken on day 1)
+  local nst = en
+  local p = ns.Profile.Get()
+  local set = type(p.bannerFor) == "table" and p.bannerFor[tostring(nst)]
+  local nu, u = Pts.SeasonUnits(nst), Pts.SeasonUnits(st)
+  if type(set) == "table" and #set == 3 then b.nextTh, b.nextHow = { set[1], set[2], set[3] }, "set"
+  elseif level >= 4 then b.nextTh, b.nextHow = Pts.Suggest(proj / u, nu), "auto"
+  else b.nextTh, b.nextHow = scaled(th, nu / u), "carry" end
+  b.nextSt = nst
+  return b
+end
+
+-- the leadership sets the thresholds of a season (nil = automatic again)
+function Pts.SetThresholds(st, th)
+  return ns.Profile.Update(function(p)
+    p.bannerFor = p.bannerFor or {}
+    p.bannerFor[tostring(st)] = th and { th[1], th[2], th[3] } or nil
+    -- keep a year
+    for k in pairs(p.bannerFor) do if (tonumber(k) or 0) < U.Now() - 400 * DAY then p.bannerFor[k] = nil end end
+  end)
+end
+
+-- warning once a day in the last week (all members)
+function Pts.BannerWarn()
+  local b = Pts.Banner()
+  if not b.warn or not G.InGuild() or not (G.IsActivated and G.IsActivated()) then return end
+  local today = date("%Y%m%d", U.Now())
+  if ns.db.bannerWarned == today then return end
+  ns.db.bannerWarned = today
+  U.Print(ns.L.BANNER_WARN:format(math.max(1, math.ceil(b.left / DAY)), math.ceil(b.warn), ns.Theme.Tier(4)))
 end
 
 ---------------------------------------------------------------------------

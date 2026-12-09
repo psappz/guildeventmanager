@@ -88,7 +88,8 @@ local function refresh(p)
   c1.label:SetText(L.HOME_BANNER)
   -- "Stufe 1 · 50 GP" -> "Stufe 1 · 50 (coin) GP"
   c1.value:SetText((L.HOME_BANNER_VAL:format(b.level, b.value):gsub("(%d+) (%S+)$", "%1 " .. U.Coin(true) .. " %2")))
-  c1.info:SetText(b.nextAt and L.HOME_BANNER_NEXT:format(b.nextAt - b.value, b.level + 1) or L.HOME_BANNER_MAX)
+  c1.info:SetText(b.warn and U.Color(U.WARN, L.BANNER_WARN_SHORT:format(math.max(1, math.ceil(b.left / 86400)), math.ceil(b.warn), T.Tier(4)))
+    or (b.nextAt and L.HOME_BANNER_NEXT:format(math.ceil(b.nextAt - b.value), b.level + 1) or L.HOME_BANNER_MAX))
 
   local e = nextEvent()
   local c2 = p.cards[2]
@@ -115,7 +116,7 @@ local function refresh(p)
   c3.value:SetText(L.HOME_MINE_VAL:format(signed, open))
   c3.info:SetText(ask > 0 and L.HOME_MINE_OPEN:format(ask) or "")
 
-  local list = Pts.Entries()
+  local list = Pts.Entries(function(e) return not Pts.IsLaterDing(e) end)
   local n = 0
   for _, x in ipairs(list) do
     n = n + 1
@@ -124,8 +125,10 @@ local function refresh(p)
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -6 - (n - 1) * 22); r:SetPoint("RIGHT", p.ledBox, "RIGHT", 0, 0)
     local _, tag, tcol = Lg.Tag(x)
     r.tag:Set(tag, false, tcol)
-    r.text:SetText(G.Display(x.who) .. U.Color(T.Hex(th.muted), " · " .. Lg.Text(x)))
-    r.pts:SetText((x.amt > 0 and "+" or "") .. x.amt .. " " .. U.Dot())
+    -- 1.4: like the honour book, the story without points (those are on the guild points page)
+    local res = Pts.MarkerResult(x)
+    r.text:SetText(G.Display(x.who) .. U.Color(T.Hex(th.muted), " · " .. Lg.Text(x)) .. (res and U.Color(T.Hex(th.title), " → " .. res) or ""))
+    r.pts:SetText(U.Color(T.Hex(th.muted), date("%d.%m.", x.ts or 0)))
   end
   p.ledRows:HideFrom(math.min(n, 10) + 1)
   p.ledEmpty:SetShown(n == 0)

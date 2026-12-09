@@ -211,6 +211,16 @@ function P.DeedText(e)
     if e.why == "makgora" then deed = deed:format(e.note and G.Display(e.note) or "?")
     elseif deed:find("%%s") then deed = deed:format(e.note or "?") end
   end
+  -- 1.4: the enemy's level behind his name: stored with the kill, else what this client saw of him
+  if (e.why == "kill" or e.why == "debt") and e.note and not P.OLD_UNKNOWN[e.note] and e.note ~= L.PVP_UNKNOWN_NAME then
+    local lv = tonumber(e.lv)
+    if not lv and P.SeenInfo then local s = P.SeenInfo(e.note); lv = s and tonumber(s.lv) end
+    if lv then
+      local tag = " (" .. (lv > 0 and lv or "??") .. ")"
+      local s, en = deed:find(e.note, 1, true)
+      deed = s and (deed:sub(1, en) .. tag .. deed:sub(en + 1)) or (deed .. tag)
+    end
+  end
   if e.why == "debt" then deed = deed .. " (" .. T.Word("DEBT") .. ")" end
   if e.why == "bounty" then
     local flag = tostring(e.flag or ""):gsub("%+$", "")

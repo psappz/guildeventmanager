@@ -176,7 +176,7 @@ local function buildDetail(p)
   d.icon = UI.DateTile(d, 46, 42)
   d.icon:SetPoint("TOPLEFT", 0, 0)
   d.name = W.Text(d, 16, "title")
-  d.name:SetFont("Fonts\\MORPHEUS.TTF", 19, "")
+  ns.W.SetFont(d.name, "Fonts\\MORPHEUS.TTF", 19, "")
   d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -2)
   d.pills = {}
   for i = 1, 6 do

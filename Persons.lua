@@ -133,6 +133,16 @@ local function build()
       apply(x[1], x[2].alts)
     end
   end
+  -- 1.4: renamed characters the leadership merged: the old key counts as the new one
+  for old, new in pairs(P.Merged()) do
+    if old ~= new then
+      local target = index[new] or new
+      if target ~= old then
+        for alt, m in pairs(index) do if m == old then index[alt] = target end end
+        index[old] = target
+      end
+    end
+  end
   -- no chains: one step is enough, loops are cut
   for alt, m in pairs(index) do
     local seen = { [alt] = true }
@@ -166,6 +176,101 @@ local function build()
     end
   end
 end
+
+---------------------------------------------------------------------------
+-- 1.4: renamed characters. The game gives a renamed character a new key; the
+-- old one stayed behind with its points ("gschissana kibl" is now "Ylalala
+-- Gabagabonga"). The leadership merges the old key into the new one (profile
+-- merged[old] = new, sent with the profile). Every client then rewrites its
+-- ledger entries to the new key, drops the old character's records and counts
+-- anything left over (late entries) for the new one.
+---------------------------------------------------------------------------
+function P.Merged()
+  local p = ns.Profile.Get()
+  return type(p.merged) == "table" and p.merged or {}
+end
+
+-- character keys with data that are no longer in the guild (candidates to merge)
+function P.Former()
+  if not next(G.roster) then return {} end
+  local s, seen, out = ns.Store(), {}, {}
+  local merged = P.Merged()
+  local function add(k)
+    if type(k) == "string" and k ~= "" and not G.roster[k] and not merged[k] and not seen[k] then
+      seen[k] = true; out[#out + 1] = k
+    end
+  end
+  for _, e in pairs(s and s.ledger or {}) do add(e.who) end
+  local gs = guildStore()
+  if gs then
+    for m, p in pairs(gs.persons) do add(m); for a in pairs(p.alts or {}) do add(a) end end
+    for m, p in pairs(gs.personsLead) do add(m); for a in pairs(p.alts or {}) do add(a) end end
+  end
+  table.sort(out)
+  return out
+end
+
+function P.ApplyMerges()
+  local merged = P.Merged()
+  if not next(merged) then return 0 end
+  local s = ns.Store()
+  if not s then return 0 end
+  local n = 0
+  for _, e in pairs(s.ledger or {}) do
+    local to = e.who and merged[e.who]
+    if to and to ~= e.who then e.who = to; n = n + 1 end
+  end
+  local gs = guildStore()
+  for old, new in pairs(merged) do
+    if old ~= new then
+      -- the leadership's links: the old key's twinks go to the new key, a link to it moves along
+      local ol = gs.personsLead[old]
+      if ol then
+        gs.personsLead[new] = gs.personsLead[new] or { alts = {}, v = ol.v, by = ol.by }
+        for a in pairs(ol.alts or {}) do if a ~= new then gs.personsLead[new].alts[a] = true end end
+        gs.personsLead[old] = nil; n = n + 1
+      end
+      for _, rec in pairs(gs.personsLead) do
+        if rec.alts and rec.alts[old] then rec.alts[old] = nil; rec.alts[new] = true; n = n + 1 end
+      end
+      -- the player's own records: the new character sends its own again
+      if gs.persons[old] then gs.persons[old] = nil; n = n + 1 end
+      for _, rec in pairs(gs.persons) do
+        if rec.alts and rec.alts[old] then rec.alts[old] = nil; n = n + 1 end
+        if rec.ok then rec.ok[old] = nil end
+      end
+      if gs.personsExt and gs.personsExt[old] then gs.personsExt[old] = nil; n = n + 1 end
+      -- this account
+      local a = P.Account()
+      if a and a.chars and a.chars[old] ~= nil then
+        a.chars[old] = nil
+        if a.main == old then a.main = new end
+        n = n + 1
+      end
+      ns.Fire("CHAR_MERGED", old, new)
+    end
+  end
+  if n > 0 then
+    P.Dirty()
+    if ns.Points then ns.Points.ver = ns.Points.ver + 1 end
+    if ns.Achievements and ns.Achievements.Dirty then ns.Achievements.Dirty() end
+    if ns.GuildAch and ns.GuildAch.Dirty then ns.GuildAch.Dirty() end
+  end
+  return n
+end
+
+-- the leadership merges a former character into a guild member's character
+function P.Merge(old, new)
+  if not old or not new or old == new or G.roster[old] or not G.roster[new] then return false end
+  local ok = ns.Profile.Update(function(pr)
+    pr.merged = type(pr.merged) == "table" and pr.merged or {}
+    pr.merged[old] = new
+    for k, v in pairs(pr.merged) do if v == old then pr.merged[k] = new end end
+  end)
+  if ok then P.ApplyMerges() end
+  return ok
+end
+ns.On("PROFILE_CHANGED", function() ns.SafeCall("merge", P.ApplyMerges) end)
 
 -- The person's key (the main) for any character key
 function P.MainOf(key)
@@ -332,6 +437,7 @@ end
 
 -- Called after the guild is known: notes the character, the first one is the main
 function P.Login()
+  ns.SafeCall("merge", P.ApplyMerges)
   local a = P.Account()
   local me = G.MyKey()
   if not a or not me then return end

@@ -409,7 +409,9 @@ end
 -- the season ended with banner level 4
 function WHERE.banner4(ctx, st, en)
   if en > ctx.now then return nil end
-  return bannerValues(ctx)(en) >= topLevel() and en or nil
+  -- 1.4: the banner counts per season
+  local v = ns.Points.SeasonValues()[st] or 0
+  return v > 0 and v >= ns.Points.Thresholds(st)[3] and en or nil
 end
 
 function STATS.seasonsWhere(ctx, def, from, to)
@@ -425,24 +427,24 @@ function STATS.seasonsWhere(ctx, def, from, to)
   return out
 end
 
--- months in a row with banner level 4 (checked day by day); longest run so far
+-- months in a row with banner level 4 (1.4: whole seasons, the running one
+-- counts once it is legendary); longest run so far
 function STATS.bannerstreak(ctx, def, from, to)
   local out = {}
-  local val, top = bannerValues(ctx), topLevel()
-  local day = math.floor(math.max(from, ctx.first) / DAY) * DAY + DAY
-  local stop = math.min(to, ctx.now)
+  local vals = ns.Points.SeasonValues()
   local run, best = 0, 0
-  local guard = 0
-  while day <= stop and guard < 4000 do
-    if val(day) >= top then
-      run = run + 1
-      local months = math.floor(run / 30.44)
-      if months > best then best = months; out[#out + 1] = { ts = day, total = best } end
-    else run = 0 end
-    day = day + DAY
-    guard = guard + 1
+  for _, s in ipairs(GA.Seasons(ctx)) do
+    if s.st >= from and s.st < to then
+      local v = vals[s.st] or 0
+      local ok = v > 0 and v >= ns.Points.Thresholds(s.st)[3]
+      if ok then
+        run = run + ns.Points.SeasonUnits(s.st)
+        local months = math.floor(run + 0.01)
+        if months > best then best = months; out[#out + 1] = { ts = math.min(s.en, ctx.now), total = best } end
+      elseif s.en <= ctx.now then run = 0 end
+    end
   end
-  ctx.bannerRun = math.floor(run / 30.44)
+  ctx.bannerRun = math.floor(run + 0.01)
   return out
 end
 

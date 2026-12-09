@@ -93,19 +93,68 @@ local function addDebt(name)
   return d
 end
 
+-- 1.4: who killed us. The enemy seen last (lastEnemy) is only a guess: with
+-- several enemies around, another one may have dealt the killing blow. The
+-- game's death recap names the source of the killing blow; it is readable a
+-- few seconds after the death (out of combat). So the blood debt waits for the
+-- recap (up to 20 s) and only falls back to the last seen enemy when the recap
+-- cannot be read. A killing blow by an NPC gives no debt.
+local recent = {}   -- enemies seen in the last minute: [key] = { name, t }
+local function noteRecent(name) recent[key(name)] = { name = name, t = GetTime() } end
+P.NoteRecentEnemy = noteRecent
+
+local function commitDeath(name, src)
+  if not name then core.Fire("PVP_DEATH", nil); return end
+  local d = addDebt(name)
+  d.src = src
+  U.Print(L.PVP_DEBT_NEW:format(T.Word("DEBT"), d.name, P.Rules().debtDays)
+    .. (src == "seen" and ("  " .. L.PVP_DEBT_GUESS) or ""))
+  core.Fire("PVP_DEATH", name)
+  core.Fire("PVP_DEBT_NEW", d)
+  if core.UI then core.UI.Refresh() end
+end
+
+-- the recap (or its absence) decides; r = result of P.ReadDeathRecap or nil
+function P.ResolveDeath(r)
+  local pd = P.pendingDeath
+  if not pd then return end
+  if r and r.killer then
+    local k = key(r.killer)
+    local isPlayer = r.killerPlayer
+    if isPlayer == nil then
+      -- GUID not readable: a player we saw in this fight, else most likely an NPC
+      local seen = recent[k]
+      isPlayer = (pd.cand and key(pd.cand) == k) or (seen and GetTime() - seen.t < 60) or false
+    end
+    P.pendingDeath = nil
+    pd.result = isPlayer and "recap" or "npc"
+    P.lastDeathDiag = { at = date("%H:%M:%S"), cand = pd.cand, killer = r.killer, player = isPlayer }
+    commitDeath(isPlayer and ((recent[k] and recent[k].name) or r.killer) or nil, "recap")
+    return
+  end
+  if not r or r.final then
+    P.pendingDeath = nil
+    P.lastDeathDiag = { at = date("%H:%M:%S"), cand = pd.cand, killer = nil }
+    commitDeath(pd.cand, "seen")
+  end
+end
+
 function P.OnDeath()
   if GetTime() - lastDeath < 5 then return end
   lastDeath = GetTime()
   if not P.OpenWorld() or not G.IsActivated() then return end
-  local name
-  if lastEnemy and GetTime() - lastEnemy.t < 20 then name = lastEnemy.name end
-  if not name then core.Fire("PVP_DEATH", nil); return end
-  local d = addDebt(name)
-  U.Print(L.PVP_DEBT_NEW:format(T.Word("DEBT"), d.name, P.Rules().debtDays))
-  core.Fire("PVP_DEATH", name)
-  core.Fire("PVP_DEBT_NEW", d)
+  local cand
+  if lastEnemy and GetTime() - lastEnemy.t < 20 then cand = lastEnemy.name end
   lastEnemy = nil
-  if core.UI then core.UI.Refresh() end
+  P.pendingDeath = { cand = cand, at = GetTime() }
+  -- no recap within 20 s: the last seen enemy (if any)
+  core.Schedule("gemPvpDeathFinal", 20, function()
+    if not P.pendingDeath then return end
+    local ok, r = pcall(P.ReadDeathRecap, "final")
+    r = ok and r or {}
+    r.final = true
+    P.ResolveDeath(r)
+  end)
 end
 
 ---------------------------------------------------------------------------
@@ -180,7 +229,10 @@ function P.OnKill(name, kind, source)
     return
   end
   k.honor = k.honor + r.kill
-  Pts.AddSelf("honor", r.kill, "kill", { note = victim, zone = zone, grp = P.GuildInGroup and P.GuildInGroup() or nil })
+  -- 1.4: the victim's level (seen on his unit), shown in the honour book and on the guild points page
+  local seen = name and P.SeenInfo and P.SeenInfo(name)
+  local lv = seen and tonumber(seen.lv) or nil
+  Pts.AddSelf("honor", r.kill, "kill", { note = victim, zone = zone, grp = P.GuildInGroup and P.GuildInGroup() or nil, lv = lv })
   if not (core.db and core.db.pvpQuiet) then U.Print(L.PVP_KILL:format(r.kill, victim)) end
 end
 
@@ -365,6 +417,7 @@ local function seeUnit(unit)
   if not name then return end
   if (UnitAffectingCombat and UnitAffectingCombat("player")) or unit == "target" then
     lastEnemy = { name = name, t = GetTime() }
+    noteRecent(name)
   end
   -- what we know about him (race, class, level, where): for the WANTED posters
   if P.NoteEnemy then core.SafeCall("pvpNoteEnemy", P.NoteEnemy, unit, name) end
@@ -382,7 +435,7 @@ local function scanAttackers()
     if unit and isEnemyPlayer(unit) then
       if U.UnitTrue(UnitIsUnit, unit .. "target", "player") then
         local name = unitName(unit)
-        if name then lastEnemy = { name = name, t = GetTime() } end
+        if name then lastEnemy = { name = name, t = GetTime() }; noteRecent(name) end
       end
     end
   end
@@ -542,6 +595,9 @@ function P.ReadDeathRecap(reason)
   if C_DamageMeter then out[#out + 1] = "C_DamageMeter: " .. apiNames(C_DamageMeter) end
   local ids = myRecapIDs(out)
   if #ids == 0 then out[#out + 1] = "no deathRecapID of mine found" end
+  -- 1.4: the newest death only (the highest id)
+  table.sort(ids, function(a, b) return (tonumber(a) or 0) > (tonumber(b) or 0) end)
+  for i = #ids, 2, -1 do table.remove(ids, i) end
   for _, id in ipairs(ids) do
     local okH, has = pcall(DR.HasRecapEvents, id)
     local okE, events = pcall(DR.GetRecapEvents, id)
@@ -552,10 +608,19 @@ function P.ReadDeathRecap(reason)
         if type(e) == "table" then
           out[#out + 1] = ("  #%d %s spell=%s amount=%s overkill=%s guid=%s"):format(i, sv(e.sourceName), sv(e.spellId),
             sv(e.amount), sv(e.overkill), sv(e.sourceGUID))
-          if not result.killer and not secret(e.sourceName) and e.sourceName then
-            result.killer, result.spell, result.overkill = e.sourceName, e.spellId, e.overkill
-          end
         end
+      end
+      -- the killing blow: the event with overkill, else the first (the recap lists it first)
+      local kb
+      for i = 1, #events do
+        local e = events[i]
+        if type(e) == "table" and not secret(e.overkill) and (tonumber(e.overkill) or -1) > 0 then kb = e; break end
+      end
+      kb = kb or events[1]
+      if type(kb) == "table" and not secret(kb.sourceName) and kb.sourceName and kb.sourceName ~= "" then
+        result.killer, result.spell, result.overkill = kb.sourceName, kb.spellId, kb.overkill
+        local g = kb.sourceGUID
+        if g and not secret(g) and type(g) == "string" and g ~= "" then result.killerPlayer = g:find("^Player%-") ~= nil end
       end
     end
   end
@@ -575,7 +640,8 @@ function P.TryRecap(reason)
   if not P.recapPending then return end
   if InCombatLockdown and InCombatLockdown() then return end
   P.recapPending = nil
-  core.SafeCall("pvpRecap", P.ReadDeathRecap, reason)
+  local ok, r = pcall(P.ReadDeathRecap, reason)
+  if P.pendingDeath and ok and r and r.killer then P.ResolveDeath(r) end
 end
 
 core.SlashExt.recap = function(rest)
@@ -606,6 +672,9 @@ core.SlashExt.pvpcheck = function()
   end
   local r = d and d.recap and d.recap[1]
   U.Print(("last death recap: %s · killer %s (/gem debug recap last)"):format(tostring(r and r.at), tostring(r and r.killer)))
+  local dd = P.lastDeathDiag
+  U.Print(("last death: %s · seen last %s · recap killer %s · player %s"):format(tostring(dd and dd.at), tostring(dd and dd.cand),
+    tostring(dd and dd.killer), tostring(dd and dd.player)))
 end
 
 ---------------------------------------------------------------------------

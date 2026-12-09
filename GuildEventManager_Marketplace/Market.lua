@@ -760,3 +760,12 @@ function K.ShowTooltip(owner, tok)
   end
   if ok then GameTooltip:Show() else GameTooltip:Hide() end
 end
+
+-- 1.4: a renamed character the leadership merged: its old book and stock go
+API.On("CHAR_MERGED", function(old)
+  local d = K.Data()
+  if d.book[old] or d.stock[old] then
+    d.book[old] = nil; d.stock[old] = nil
+    if K.Dirty then K.Dirty() end
+  end
+end)

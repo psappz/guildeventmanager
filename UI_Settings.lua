@@ -68,20 +68,56 @@ local function build(p)
   end
   field("W_EVENT", 0, -8, s3); field("W_HONOR", 104, -8, s3); field("W_ACH", 208, -8, s3)
   field("P_PART", 0, -54, s3); field("P_LEAD", 104, -54, s3); field("P_LEADMIN", 208, -54, s3)
-  local ls = W.Text(left, 10, "muted"); ls:SetPoint("TOPLEFT", s3, "BOTTOMLEFT", 0, -100); ls:SetText(L.SET_SEASON)
+  -- 1.4: PvP emphasis (preset for the PvP weight and the cap per person and season)
+  local lm = W.Text(left, 10, "muted"); lm:SetPoint("TOPLEFT", s3, "BOTTOMLEFT", 0, -100); lm:SetText(L.SET_PVP_MODE)
+  p.pvpMode = W.Dropdown(left, 194, function()
+    return { { "pve", L.PVP_MODE_pve }, { "balanced", L.PVP_MODE_balanced }, { "pvp", L.PVP_MODE_pvp }, { "custom", L.PVP_MODE_custom } }
+  end, function() return P.Get().pvpMode or "balanced" end, function(v)
+    P.Update(function(pr)
+      pr.pvpMode = v
+      local m = P.PVP_MODES[v]
+      if m then pr.weights.honor = m.w; pr.pvpCap = m.cap end
+    end)
+  end)
+  p.pvpMode:SetPoint("TOPLEFT", lm, "BOTTOMLEFT", 0, -3)
+  field("PVP_CAP", 208, -100, s3)
+  local ls = W.Text(left, 10, "muted"); ls:SetPoint("TOPLEFT", s3, "BOTTOMLEFT", 0, -146); ls:SetText(L.SET_SEASON)
   p.season = W.Dropdown(left, 194, function()
-    return { { "2weeks", L.SEASON_2weeks }, { "month", L.SEASON_month }, { "quarter", L.SEASON_quarter } }
-  end, function() return P.Get().season end, function(v) P.Update(function(pr) pr.season = v end) end)
+    return { { "month", L.SEASON_month }, { "quarter", L.SEASON_quarter }, { "date", L.SEASON_date } }
+  end, function() local s = P.Get().season; return (s == "2weeks") and "month" or s end, function(v)
+    if v == "date" then
+      p.seasonDate:Show(); p.seasonDate:SetFocus(); U.Print(L.SET_SEASON_DATE_HINT)
+      return
+    end
+    P.Update(function(pr) pr.season = v; pr.seasonFrom = nil; pr.seasonUntil = nil end)
+  end)
   p.season:SetPoint("TOPLEFT", ls, "BOTTOMLEFT", 0, -3)
-  local lb = W.Text(left, 10, "muted"); lb:SetPoint("TOPLEFT", s3, "BOTTOMLEFT", 208, -100); lb:SetText(L.SET_BANNER)
+  local lb = W.Text(left, 10, "muted"); lb:SetPoint("TOPLEFT", s3, "BOTTOMLEFT", 208, -146); lb:SetText(L.SET_BANNER)
   p.bannerTh = W.Edit(left, 170, 22); p.bannerTh:SetPoint("TOPLEFT", lb, "BOTTOMLEFT", 0, -3)
+  -- season up to a date (dd.mm.yyyy)
+  p.seasonDate = W.Edit(left, 194, 22); p.seasonDate:SetPoint("TOPLEFT", p.season, "BOTTOMLEFT", 0, -6)
   p.applyPts = W.Button(left, L.SAVE, true, 22)
-  p.applyPts:SetPoint("TOPLEFT", p.season, "BOTTOMLEFT", 0, -10)
+  p.applyPts:SetPoint("TOPLEFT", p.seasonDate, "BOTTOMLEFT", 0, -10)
   p.applyPts:SetScript("OnClick", function()
     local f = p.fields
     P.Update(function(pr)
       pr.weights.event = num(f.W_EVENT, pr.weights.event)
       pr.weights.honor = num(f.W_HONOR, pr.weights.honor)
+      pr.pvpCap = math.max(0, math.floor(num(f.PVP_CAP, pr.pvpCap or 0)))
+      local m = P.PVP_MODES[pr.pvpMode or "balanced"]
+      if m and (m.w ~= pr.weights.honor or m.cap ~= pr.pvpCap) then pr.pvpMode = "custom" end
+      -- season up to a date
+      local d, mo, y = (p.seasonDate:GetText() or ""):match("(%d+)%.(%d+)%.(%d+)")
+      if p.seasonDate:IsShown() and d then
+        y = tonumber(y); if y < 100 then y = 2000 + y end
+        local to = time({ year = y, month = tonumber(mo), day = tonumber(d), hour = 0 })
+        if to and to > U.Now() + 86400 then
+          if pr.season ~= "date" or not pr.seasonFrom or U.Now() >= (tonumber(pr.seasonUntil) or 0) then
+            pr.seasonFrom = ns.Points.SeasonStart(U.Now())
+          end
+          pr.season = "date"; pr.seasonUntil = to
+        else U.Print(L.SET_SEASON_DATE_BAD) end
+      end
       pr.weights.ach = num(f.W_ACH, pr.weights.ach)
       pr.pts.participate = math.max(0, math.floor(num(f.P_PART, pr.pts.participate)))
       pr.pts.lead = math.max(0, math.floor(num(f.P_LEAD, pr.pts.lead)))
@@ -188,6 +224,12 @@ local function refresh(p)
   local f = p.fields
   local function set(e, v) if not e:HasFocus() then e:SetText(tostring(v)) end end
   set(f.W_EVENT, pr.weights.event); set(f.W_HONOR, pr.weights.honor); set(f.W_ACH, pr.weights.ach)
+  set(f.PVP_CAP, pr.pvpCap or 0)
+  p.pvpMode:Refresh(); p.pvpMode:SetEnabled(manager)
+  local isDate = pr.season == "date" and pr.seasonUntil
+  if isDate and not p.seasonDate:HasFocus() then p.seasonDate:SetText(date("%d.%m.%Y", pr.seasonUntil)) end
+  if not isDate and not p.seasonDate:HasFocus() then p.seasonDate:SetText(""); p.seasonDate:Hide() elseif isDate then p.seasonDate:Show() end
+  p.seasonDate:SetEnabled(manager)
   set(f.P_PART, pr.pts.participate); set(f.P_LEAD, pr.pts.lead); set(f.P_LEADMIN, pr.pts.leadMin)
   set(p.bannerTh, table.concat(pr.banner or {}, " / "))
   for _, e in pairs(f) do e:SetEnabled(manager) end

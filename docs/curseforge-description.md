@@ -33,8 +33,9 @@ No website. No Discord bot. No server. Everything happens inside the game, over 
 Most of what we do in WoW, we do alone: levelling, fishing, gathering gold, fighting in the open world. GuildEventManager notices it, shares it with the guild and compares it with your guildmates.
 
 - **Guild points (GP)** for every event you join, lead or win – and for your own **deeds**: reaching level 60 (the second and third of a class get a bonus – or a penalty), bringing gold to the guild bank.
-- **Seasons** with rankings, a podium and a **guild banner** that grows with everything the guild achieved together.
-- **Honour book:** every point, who gave it and why – transparent for everyone.
+- **Seasons** (month, quarter or up to the next patch) with rankings, a podium and a **guild banner** that grows with everything the guild achieves together in the season – and starts again at 0 in the next.
+- **Guild points account:** every credit and debit of a member with the running balance, which of his characters earned it, achievements included.
+- **Honour book:** the story of the guild, day by day – deeds, kills, events and achievements.
 - **Personal achievements and 36 guild achievements** in four tiers. Every step puts a trophy on the guild's trophy wall and a plaque on everyone's screen.
 
 ![Guild achievements](https://raw.githubusercontent.com/psappz/guildeventmanager/main/docs/screenshots/guild_achievements.png)
@@ -88,8 +89,8 @@ Big guild with two Hyjal raids and four Barrow Deeps raids a week? **Let them ra
 
 ## ⚔️ For PvP guilds: the open world is your battlefield
 
-- **Guild honour:** GP for every open-world kill, with daily limits.
-- **Blood debt:** a guildmate was killed? His killer owes the guild – take revenge within 7 days and collect GP.
+- **Guild honour:** GP for every open-world kill, with daily limits – and a cap per player and season the leadership sets (or none, for PvP guilds).
+- **Blood debt:** a guildmate was killed? His killer – read from the death recap, the one who dealt the killing blow – owes the guild. Take revenge within 7 days and collect GP.
 - **Bounties and WANTED posters:** put a price on an enemy's head with your own GP. Posters slide in with race, class, level, where he was last seen – and a **live 3D model** when he is in sight. Guildmates can add to the reward; a group that kills him together shares it.
 - **Most Wanted:** the leadership names the guild's arch-enemies. Their bounty never expires, **the guild pays for every kill**, and the poster counts how often he went down.
 - **Public enemies:** an enemy who killed several guildmates is flagged – one click puts a guild bounty on him.
@@ -194,6 +195,19 @@ Your guild has its own traditions? **Write a module for them.** The modules abov
 👉 **[Developer guide: building modules](https://github.com/psappz/guildeventmanager/blob/main/docs/MODULES.md)** – step by step, with examples, a test checklist and autocomplete for your editor.
 
 ---
+
+## ✨ New in 1.4
+
+- **Glory:** honour book, **guild points**, achievements and the banner in one menu group.
+- **Guild points page:** the account of every member – balance, rank, pots and every credit and debit with the running balance, which character earned it, achievements included.
+- **Honour book as the guild's story**, day by day, with achievements as lines of their own and the enemy's level behind his name.
+- **Achievements in two tabs:** my achievements (earned first) and guild achievements.
+- **The banner counts per season** and starts at 0 every season. Seasons: month, quarter or up to a date (the next patch or raid tier).
+- **Goals that grow with the guild:** a legendary season suggests the next goal (projection + 20 %), taken over automatically – the leadership can change it. Warning in the last week when the goal is not reached yet.
+- **PvP emphasis:** PvE, balanced or PvP – how much open-world PvP counts and up to which cap per player and season.
+- **Blood debt from the death recap:** the one who dealt the killing blow, not the enemy seen last. Killed by an NPC: no debt.
+- **Renamed characters:** the leadership merges the old name into the new character – points and entries move along.
+- **Names in Cyrillic, Korean and Chinese** show correctly, Cyrillic ones with their Latin spelling.
 
 ## ✨ New in 1.3
 

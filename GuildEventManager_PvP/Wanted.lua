@@ -120,7 +120,7 @@ P.WantedWhen = fmtWhen
 -- WoW fonts have no bold face: a shadow in the text's own colour, shifted by
 -- a fraction of a pixel, thickens the strokes ("fake bold")
 local function setText(fs, font, size, color, text, w)
-  fs:SetFont(font, size, "")
+  GuildEventManagerAPI.Widgets.SetFont(fs, font, size, "")
   fs:SetTextColor(color[1], color[2], color[3], 1)
   fs:SetShadowColor(color[1], color[2], color[3], 0.9)
   fs:SetShadowOffset(0.7, -0.2)
@@ -130,7 +130,7 @@ local function setText(fs, font, size, color, text, w)
     local sz = size
     while sz > size * 0.6 and fs:GetStringWidth() > w do
       sz = sz - 0.5
-      fs:SetFont(font, sz, "")
+      GuildEventManagerAPI.Widgets.SetFont(fs, font, sz, "")
     end
   end
 end
@@ -275,10 +275,10 @@ function P.NewPoster(parent)
     setText(self.untilV, font, 13, ink, mw and L.WNT_MW_FOREVER or date("%d.%m. %H:%M", P.BountyEnds(b))); after(self.untilL, self.untilV)
     self.mwBand:SetShown(mw); self.mwTag:SetShown(mw); self.mwCount:SetShown(mw)
     if mw then
-      self.mwTag:SetFont("Fonts\\FRIZQT__.TTF", 15, "THICKOUTLINE")
+      GuildEventManagerAPI.Widgets.SetFont(self.mwTag, "Fonts\\FRIZQT__.TTF", 15, "THICKOUTLINE")
       self.mwTag:SetTextColor(0.95, 0.2, 0.12, 1)
       self.mwTag:SetText(L.WNT_MW_TAG)
-      self.mwCount:SetFont("Fonts\\FRIZQT__.TTF", 13, "OUTLINE")
+      GuildEventManagerAPI.Widgets.SetFont(self.mwCount, "Fonts\\FRIZQT__.TTF", 13, "OUTLINE")
       self.mwCount:SetTextColor(1, 0.9, 0.7, 1)
       self.mwCount:SetText(L.WNT_MW_COUNT:format(b.cnt or 0))
     end
@@ -306,11 +306,11 @@ function P.NewPoster(parent)
     elseif st == "off" then stamp = L.WNT_OFF end
     if stamp then
       local red = (st == "done") and { 0.7, 0.1, 0.08 } or { 0.35, 0.33, 0.32 }
-      self.stamp:SetFont("Fonts\\FRIZQT__.TTF", 30, "THICKOUTLINE")
+      GuildEventManagerAPI.Widgets.SetFont(self.stamp, "Fonts\\FRIZQT__.TTF", 30, "THICKOUTLINE")
       self.stamp:SetTextColor(red[1], red[2], red[3], 0.92)
       self.stamp:SetText(stamp)
       self.stamp:ClearAllPoints(); self.stamp:SetPoint("CENTER", self, "TOPLEFT", PW / 2, -PH * 0.47)
-      self.stamp2:SetFont("Fonts\\FRIZQT__.TTF", 11, "OUTLINE")
+      GuildEventManagerAPI.Widgets.SetFont(self.stamp2, "Fonts\\FRIZQT__.TTF", 11, "OUTLINE")
       self.stamp2:SetTextColor(red[1], red[2], red[3], 0.95)
       self.stamp2:SetText(sub or "")
       self.stamp2:ClearAllPoints(); self.stamp2:SetPoint("TOP", self.stamp, "BOTTOM", 0, -2)

@@ -62,7 +62,35 @@ local function build(p)
       p.twink:SetText(""); p.ofMain:SetText("")
     end
   end)
-  local s3 = UI.Section(right, L.PS_LIST); s3:SetPoint("TOPLEFT", p.assign, "BOTTOMLEFT", 0, -16)
+  -- 1.4: renamed characters: merge the old key into the new character
+  local sm = UI.Section(right, L.PS_MERGE_HEAD); sm:SetPoint("TOPLEFT", p.assign, "BOTTOMLEFT", 0, -16)
+  local lo = W.Text(right, 10, "muted"); lo:SetPoint("TOPLEFT", sm, "BOTTOMLEFT", 0, -8); lo:SetText(L.PS_MERGE_OLD)
+  p.mOld = W.Dropdown(right, 150, function()
+    local o = {}
+    for _, k in ipairs(PS.Former()) do o[#o + 1] = { k, k } end
+    if #o == 0 then o[1] = { "", L.PS_MERGE_NONE } end
+    return o
+  end, function() return p.mOldV or "" end, function(v) p.mOldV = v; UI.Refresh() end)
+  p.mOld:SetPoint("TOPLEFT", lo, "BOTTOMLEFT", 0, -3)
+  local ln = W.Text(right, 10, "muted"); ln:SetPoint("TOPLEFT", lo, "TOPLEFT", 160, 0); ln:SetText(L.PS_MERGE_NEW)
+  p.mNew = W.Edit(right, 150, 22); p.mNew:SetPoint("TOPLEFT", ln, "BOTTOMLEFT", 0, -3)
+  W.NameComplete(p.mNew, W.MemberNames)
+  p.mBtn = W.Button(right, L.PS_MERGE_BTN, true, 22); p.mBtn:SetPoint("TOPLEFT", p.mOld, "BOTTOMLEFT", 0, -8)
+  p.mMsg = W.Text(right, 10, "text"); p.mMsg:SetPoint("LEFT", p.mBtn, "RIGHT", 10, 0); p.mMsg:SetPoint("RIGHT", right, "RIGHT", 0, 0)
+  p.mBtn:SetScript("OnClick", function()
+    local old = p.mOldV
+    local name = (p.mNew:GetText() or ""):match("^%s*(.-)%s*$")
+    local new = G.Resolve(name)
+    if not old or old == "" then p.mMsg:SetText(L.PS_MERGE_PICK); return end
+    if not new then p.mMsg:SetText(L.PS_UNKNOWN:format(name)); return end
+    W.Dialog({ text = L.PS_MERGE_CONFIRM:format(old, G.Display(new)), accept = L.PS_MERGE_BTN, onAccept = function()
+      if PS.Merge(old, new) then
+        p.mMsg:SetText(L.PS_MERGE_DONE:format(old, G.Display(new)))
+        p.mOldV = nil; p.mNew:SetText("")
+      end
+    end })
+  end)
+  local s3 = UI.Section(right, L.PS_LIST); s3:SetPoint("TOPLEFT", p.mBtn, "BOTTOMLEFT", 0, -16)
   p.none = W.Text(right, 10, "muted"); p.none:SetPoint("TOPLEFT", s3, "BOTTOMLEFT", 0, -8); p.none:SetText(L.PS_NONE)
   p.list = W.Scroll(right)
   p.list:SetPoint("TOPLEFT", s3, "BOTTOMLEFT", 0, -6); p.list:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 0, 0)
@@ -101,6 +129,7 @@ local function refresh(p)
   local lead = G.IsLead()
   p.right:SetShown(lead)
   if not lead then return end
+  p.mOld:Refresh(); p.mBtn:SetEnabled(G.IsManager())
   -- persons with twinks
   local seen, list = {}, {}
   for key in pairs(G.roster) do

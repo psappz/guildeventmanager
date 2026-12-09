@@ -214,7 +214,7 @@ local function fitButtons(f)
   local avail = f:GetWidth()
   if not avail or avail < 50 then avail = 172 end
   for _, b in ipairs({ f.today, f.toggle }) do
-    b.label:SetFont("Fonts\\FRIZQT__.TTF", 9, "")
+    ns.W.SetFont(b.label, "Fonts\\FRIZQT__.TTF", 9, "")
     b:SetWidth(math.floor(b.label:GetStringWidth() + 12))
   end
   local used = 20 + 3 + f.today:GetWidth() + 3 + 20 + 6 + f.toggle:GetWidth()

@@ -60,6 +60,11 @@ end
 
 function G.Display(key)
   local r = key and G.roster[key]
+  -- 1.4: a merged (renamed) character shows its new name
+  if not r and key and ns.Persons and ns.Persons.Merged then
+    local to = ns.Persons.Merged()[key]
+    if to then r = G.roster[to]; if not r then return to end end
+  end
   return r and r.name or key or "?"
 end
 

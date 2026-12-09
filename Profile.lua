@@ -24,9 +24,12 @@ P.DEFAULTS = {
   purgeDays = 90,
   leadRanks = { 1 },        -- guild leadership besides the guild master (rank indexes); only the GM changes it
   managerCap = 100,         -- most GP per entry a manager may book without the guild master (0 = no limit)
-  season = "month",         -- "2weeks" | "month" | "quarter"
+  season = "month",         -- "month" | "quarter" | "date" (seasonFrom .. seasonUntil, then months); "2weeks" = month
+  pvpMode = "balanced",     -- 1.4: "pve" | "balanced" | "pvp" | "custom" (sets weights.honor and pvpCap)
+  pvpCap = 600,             -- most PvP GP per person and season (0 = no cap)
   pts = { participate = 10, goal = 5, lead = 15, leadMin = 5 },
-  banner = { 1000, 3000, 6000 },  -- thresholds for banner levels 2, 3, 4 (honor + event points, last 28 days)
+  banner = { 1000, 3000, 6000 },  -- thresholds for banner levels 2, 3, 4 per month of a season (all GP of the guild)
+  bannerFor = {},           -- 1.4: thresholds the leadership set for one season { [season start] = { a, b, c } }
   typesKnown = {},
   areas = {},               -- unlocked module areas (0.9): { module = { pvp = true, pve = true } }, guild master only
   holidays = {},            -- holiday dates moved by the guild (0.9): { id = { from = { m, d }, to = { m, d } } }
@@ -58,6 +61,9 @@ end
 
 -- New types (e.g. from a module) are on until a manager switches them off
 function P.IsTypeActive(id) return P.Get().activeTypes[id] ~= false end
+
+-- 1.4: PvP emphasis presets: honor weight and cap
+P.PVP_MODES = { pve = { w = 0.5, cap = 300 }, balanced = { w = 1, cap = 600 }, pvp = { w = 1, cap = 0 } }
 
 function P.Weight(pot) return tonumber(P.Get().weights[pot]) or 1 end
 

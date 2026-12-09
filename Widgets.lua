@@ -69,6 +69,63 @@ local function fixHex(hex)
   return string.format("%02x%02x%02x", math.floor(r * 255), math.floor(g * 255), math.floor(b * 255))
 end
 
+-- 1.3.1: the game picks ONE font of a family for a whole text. A text with a
+-- Cyrillic name gets the Cyrillic font, which has no middle dot or times sign
+-- ("Pala · defeated Зерг" showed a box). Such texts use plain signs instead.
+local CYR = "[\208-\211][\128-\191]"
+local PLAIN = { ["\194\183"] = "-", ["\195\151"] = "x" }   -- · ×
+function W.Plain(t)
+  if type(t) == "string" and t:find(CYR) then t = t:gsub("\194[\183]", PLAIN):gsub("\195[\151]", PLAIN) end
+  return t
+end
+
+-- 1.3.1: after a Cyrillic name its Latin spelling in brackets, so everybody
+-- can read it and type it ("Зерг Зергович (Zerg Zergovich)")
+local TR = { "a", "b", "v", "g", "d", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p",
+  "r", "s", "t", "u", "f", "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu", "ya" }   -- а … я
+local TRX = { [0x451] = "yo", [0x454] = "ye", [0x456] = "i", [0x457] = "yi", [0x45E] = "u", [0x491] = "g" }
+local function trCp(cp)
+  local up, l = false, nil
+  if cp >= 0x410 and cp <= 0x42F then up, l = true, TR[cp - 0x410 + 1]
+  elseif cp >= 0x430 and cp <= 0x44F then l = TR[cp - 0x430 + 1]
+  elseif cp >= 0x400 and cp <= 0x40F then up, l = true, TRX[cp + 0x50]
+  elseif cp == 0x490 then up, l = true, "g"
+  else l = TRX[cp] end
+  l = l or ""
+  if up and #l > 0 then l = l:sub(1, 1):upper() .. l:sub(2) end
+  return l
+end
+local function isCyr(t, i)
+  local b, c = t:byte(i), t:byte(i + 1)
+  return b and c and b >= 208 and b <= 211 and c >= 128 and c <= 191
+end
+function W.Latin(t)
+  if type(t) ~= "string" or not t:find(CYR) then return t end
+  local out, i, n = {}, 1, #t
+  while i <= n do
+    if isCyr(t, i) then
+      local j, lat = i, {}
+      while j <= n do
+        if isCyr(t, j) then
+          lat[#lat + 1] = trCp((t:byte(j) - 192) * 64 + (t:byte(j + 1) - 128)); j = j + 2
+        else
+          local c = t:sub(j, j)
+          if (c == " " or c == "-" or c == "'") and isCyr(t, j + 1) then lat[#lat + 1] = c; j = j + 1 else break end
+        end
+      end
+      local latin = table.concat(lat)
+      out[#out + 1] = t:sub(i, j - 1)
+      -- not twice (a text that already has it, e.g. set again from GetText)
+      if latin ~= "" and t:sub(j, j + #latin + 2) ~= " (" .. latin .. ")" then out[#out + 1] = " (" .. latin .. ")" end
+      i = j
+    else
+      local k = t:find("[\208-\211]", i + 1) or (n + 1)
+      out[#out + 1] = t:sub(i, k - 1); i = k
+    end
+  end
+  return table.concat(out)
+end
+
 local function readable(fs)
   local setText, setColor, setFmt = fs.SetText, fs.SetTextColor, fs.SetFormattedText
   local function on() return T.Current().key == "alliance" and lightBehind(fs) end
@@ -76,7 +133,7 @@ local function readable(fs)
     if type(t) == "string" and t:find("|c", 1, true) and on() then
       t = t:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. fixHex(hex) end)
     end
-    return setText(self, t)
+    return setText(self, W.Plain(W.Latin(t)))
   end
   fs.SetFormattedText = function(self, f, ...) return self:SetText(string.format(f, ...)) end
   fs.SetTextColor = function(self, r, g, b, a)
@@ -88,10 +145,47 @@ local function readable(fs)
 end
 W.Readable = readable
 
+---------------------------------------------------------------------------
+-- Fonts (1.3.1): a plain SetFont uses one font file, and FRIZQT, MORPHEUS and
+-- ARIALN have no Cyrillic, Korean or Chinese letters – such names came out as
+-- boxes. Every font goes through a font family: the given file for Latin
+-- letters, the game's own fonts for the other alphabets (as the game does).
+---------------------------------------------------------------------------
+local ALPHA = {
+  korean = "Fonts\\2002.TTF", simplifiedchinese = "Fonts\\ARKai_T.ttf", traditionalchinese = "Fonts\\blei00d.TTF",
+}
+local function russianOf(file)
+  local f = tostring(file):upper()
+  if f:find("MORPHEUS", 1, true) then return "Fonts\\MORPHEUS_CYR.TTF" end
+  if f:find("SKURRI", 1, true) then return "Fonts\\SKURRI_CYR.TTF" end
+  return "Fonts\\FRIZQT___CYR.TTF"
+end
+local families, nFam = {}, 0
+function W.SetFont(fs, file, size, flags)
+  file, size, flags = file or "Fonts\\FRIZQT__.TTF", size or 11, flags or ""
+  local key = file .. "|" .. size .. "|" .. flags
+  local fam = families[key]
+  if fam == nil and type(CreateFontFamily) == "function" then
+    nFam = nFam + 1
+    local members = {
+      { alphabet = "roman", file = file, height = size, flags = flags },
+      { alphabet = "russian", file = russianOf(file), height = size, flags = flags },
+      { alphabet = "korean", file = ALPHA.korean, height = size, flags = flags },
+      { alphabet = "simplifiedchinese", file = ALPHA.simplifiedchinese, height = size, flags = flags },
+      { alphabet = "traditionalchinese", file = ALPHA.traditionalchinese, height = size, flags = flags },
+    }
+    local ok, made = pcall(CreateFontFamily, "GuildEventManagerFont" .. nFam, members)
+    fam = (ok and made) or false
+    families[key] = fam
+  end
+  if fam and fs.SetFontObject and pcall(fs.SetFontObject, fs, fam) then return true end
+  return fs:SetFont(file, size, flags)
+end
+
 function W.Text(parent, size, color, flags)
   local fs = parent:CreateFontString(nil, "OVERLAY")
   readable(fs)
-  fs:SetFont("Fonts\\FRIZQT__.TTF", size or 11, flags or "")
+  W.SetFont(fs, "Fonts\\FRIZQT__.TTF", size or 11, flags or "")
   local c = W.C()[color or "text"] or color
   fs:SetTextColor(c[1], c[2], c[3])
   fs:SetJustifyH("LEFT")
@@ -112,7 +206,7 @@ function W.Button(parent, text, primary, h)
   local border = primary and th.border or th.line
   paint(b, bg, border)
   local fs = b:CreateFontString(nil, "OVERLAY")
-  fs:SetFont("Fonts\\FRIZQT__.TTF", 10, "")
+  W.SetFont(fs, "Fonts\\FRIZQT__.TTF", 10, "")
   local tc = primary and { 1, 0.95, 0.85 } or th.text
   fs:SetTextColor(tc[1], tc[2], tc[3])
   fs:SetPoint("CENTER")
@@ -169,7 +263,7 @@ function W.Chip(parent, text, w, h)
   b:SetSize(w or 60, h or 22)
   capsule(b)
   local fs = b:CreateFontString(nil, "OVERLAY")
-  fs:SetFont("Fonts\\FRIZQT__.TTF", 10, "")
+  W.SetFont(fs, "Fonts\\FRIZQT__.TTF", 10, "")
   fs:SetPoint("LEFT", 8, 0); fs:SetPoint("RIGHT", -8, 0)
   fs:SetWordWrap(false)
   fs:SetText(text or "")
@@ -259,7 +353,7 @@ function W.IconButton(parent, name, size, tip)
   b.dot:SetSize(15, 15); b.dot:SetPoint("TOPRIGHT", 1, 1)
   b.dot:SetTexture(W.ICONS .. "dot"); b.dot:SetVertexColor(0.80, 0.22, 0.16)
   b.count = b:CreateFontString(nil, "OVERLAY")
-  b.count:SetFont("Fonts\\ARIALN.TTF", 9, "")
+  W.SetFont(b.count, "Fonts\\ARIALN.TTF", 9, "")
   b.count:SetPoint("CENTER", b.dot, "CENTER", 0, 0)
   b.count:SetTextColor(1, 1, 1)
   function b:SetCount(n)
@@ -295,7 +389,7 @@ function W.Edit(parent, w, h, multi)
   local th = W.C()
   local e = CreateFrame("EditBox", nil, parent, "BackdropTemplate")
   paint(e, { 0, 0, 0, 0.25 }, th.line)
-  e:SetFont("Fonts\\FRIZQT__.TTF", 11, "")
+  W.SetFont(e, "Fonts\\FRIZQT__.TTF", 11, "")
   e:SetTextColor(th.text[1], th.text[2], th.text[3])
   e:SetTextInsets(6, 6, multi and 4 or 0, multi and 4 or 0)
   e:SetSize(w or 120, h or 22)
@@ -733,7 +827,7 @@ function W.Badges(parent)
       local total = 0
       for i, it in ipairs(list) do
         local b = get(i)
-        b.t:SetFont("Fonts\\FRIZQT__.TTF", sz[1], "")
+        W.SetFont(b.t, "Fonts\\FRIZQT__.TTF", sz[1], "")
         b.t:SetText(it.text or "")
         b.w = b.t:GetStringWidth() + sz[3] * 2 + (it.round and 4 or 0)
         total = total + b.w + (i > 1 and 3 or 0)

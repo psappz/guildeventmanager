@@ -19,13 +19,17 @@ local W_WIDTH, W_HEIGHT, SIDE = 1080, 620, 184
 local PREVIEW_H = 86   -- the hint above the sample guild (window grows by this)
 
 -- the guild's own areas, in this order
-local CORE = { "home", "events", "ledger", "ach", "banner" }
+local CORE = { "home", "events", "ledger", "gp", "ach", "banner" }
 local CORE_ICONS = {
   home = "home", events = "events", ledger = "ledger", ach = "ach", banner = "banner",
 }
 for k, v in pairs(CORE_ICONS) do CORE_ICONS[k] = ns.W.Icon(v) end
+CORE_ICONS.gp = "Interface\\Icons\\INV_Misc_Coin_02"
+-- 1.4: "Glory" holds what the guild achieved and earned: honour book,
+-- guild points, achievements, banner. Members and the org chart stay in "Guild".
+local CORE_GROUP = { home = "guild", events = "guild", ledger = "glory", gp = "glory", ach = "glory", banner = "glory" }
 -- sidebar groups in this order; modules pick one with def.category
-UI.GROUPS = { "guild", "module", "holiday" }
+UI.GROUPS = { "guild", "glory", "module", "holiday" }
 
 local function addEntry(id, def)
   local e = UI.entries[id] or { id = id, tabs = {} }
@@ -52,7 +56,7 @@ end
 function UI.RegisterView(id, def)
   for i, c in ipairs(CORE) do
     if c == id then
-      local e = addEntry(id, { label = def.label, icon = CORE_ICONS[id], group = "guild", order = i })
+      local e = addEntry(id, { label = def.label, icon = CORE_ICONS[id], group = CORE_GROUP[id] or "guild", order = i })
       addView(e, id, def, 1)
       return
     end
@@ -363,7 +367,7 @@ local function buildWindow()
   crestBtn:SetScript("OnClick", function() UI.Show("banner") end)
   crestBtn.tip = { ns.L.TAB_BANNER }
   f.title = W.Text(head, 19, "htitle")
-  f.title:SetFont("Fonts\\MORPHEUS.TTF", 21, "")
+  ns.W.SetFont(f.title, "Fonts\\MORPHEUS.TTF", 21, "")
   f.title:SetPoint("TOPLEFT", crestBtn, "TOPRIGHT", 10, -2)
   f.title:SetText("GuildEventManager")
   f.sub = W.Text(head, 11, { 0.85, 0.80, 0.72 })
@@ -430,7 +434,7 @@ local function buildWindow()
   pb.icon = W.IconTex(pb, "help", 30, "title")
   pb.icon:SetPoint("TOPLEFT", 16, -14)
   pb.head = W.Text(pb, 16, "title")
-  pb.head:SetFont("Fonts\\MORPHEUS.TTF", 18, "")
+  ns.W.SetFont(pb.head, "Fonts\\MORPHEUS.TTF", 18, "")
   pb.head:SetPoint("TOPLEFT", pb.icon, "TOPRIGHT", 12, 2)
   pb.text = W.Text(pb, 11, "text")
   pb.text:SetPoint("TOPLEFT", pb.head, "BOTTOMLEFT", 0, -5)
@@ -819,7 +823,7 @@ function UI.DateTile(parent, w, h)
   local d = W.Box(parent, w or 40, h or 36, "panel")
   d.wd = W.Text(d, 9, "muted"); d.wd:SetPoint("TOP", 0, -4)
   d.day = W.Text(d, 13, "title"); d.day:SetPoint("BOTTOM", 0, 5)
-  d.day:SetFont("Fonts\\MORPHEUS.TTF", 14, "")
+  ns.W.SetFont(d.day, "Fonts\\MORPHEUS.TTF", 14, "")
   function d:Set(ts)
     if not ts then self:Hide(); return end
     local wd = tonumber(date("%w", ts)) + 1

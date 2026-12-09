@@ -227,6 +227,8 @@ function handlers.PLAYER_LOGIN(frame)
   end
   G.RequestRoster()
   ns.Schedule("gemEventTick", 30, E.Tick)
+  -- 1.4: last week of the season and the banner goal not reached: once a day
+  ns.Schedule("gemBannerWarn", 120, function() ns.SafeCall("bannerwarn", ns.Points.BannerWarn) end)
   if ns.db.unseenErrors then U.Print(ns.L.ERRORS_PENDING) end
 end
 

@@ -205,9 +205,14 @@ local function classHasDing(cls)
   return false
 end
 
+local loginAt = GetTime and GetTime() or 0
 function D.Observed(key, cls)
   if hasDing(key) then return end
-  ns.Schedule("gemDing" .. key, 3 + math.random() * 25, function()
+  -- 1.3.2: right after login the ledger is still coming in; a report then
+  -- booked the same level 60 a second time
+  local wait = 3 + math.random() * 25
+  if GetTime and GetTime() - loginAt < 180 then wait = 180 - (GetTime() - loginAt) + math.random() * 30 end
+  ns.Schedule("gemDing" .. key, wait, function()
     local r = G.roster[key]
     if hasDing(key) or not r or (tonumber(r.level) or 0) < MAXLVL or r.class ~= cls then return end
     local first = not classHasDing(cls)

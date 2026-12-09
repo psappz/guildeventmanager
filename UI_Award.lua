@@ -320,13 +320,13 @@ local function refreshAudit(p)
 end
 
 UI.AddTab("ledgeraward", {
-  parent = "ledger", pos = 2,
+  parent = "gp", pos = 2,
   label = function() return L.AW_TAB end,
   shown = function() return G.IsManager() end,
   build = buildAward, refresh = refreshAward,
 })
 UI.AddTab("ledgeraudit", {
-  parent = "ledger", pos = 3,
+  parent = "gp", pos = 3,
   label = function() return L.AUD_TAB end,
   build = buildAudit, refresh = refreshAudit,
 })

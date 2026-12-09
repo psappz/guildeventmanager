@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- settings of every achievement: threshold, points, name, honor name, duration.
 local U, G, T, W, UI, A = ns.U, ns.Guild, ns.Theme, ns.W, ns.UI, ns.Achievements
 local L = ns.L
-local V = {}
+local V = { tab = "mine" }
 
 local ROW_H = 58
 local GROW_H = 66   -- guild achievement cards
@@ -12,10 +12,10 @@ local function build(p)
   local th = T.Current()
   local head = UI.Section(p, L.GA_TAB)
   head:SetPoint("TOPLEFT", 0, 0)
-  p.mineHint = W.Text(p, 10, "muted")
-  p.mineHint:SetPoint("TOPLEFT", 0, -22); p.mineHint:SetPoint("RIGHT", p, "RIGHT", -290, 0)
-  p.mineHint:SetWordWrap(false)
-  p.mineHint:SetText(L.GA_TAB_HINT)
+  -- 1.4: own achievements and the guild's in two tabs (the own ones came under the guild's)
+  p.tabs = UI.ChipRow(p, function() return { { "mine", L.ACH_TAB_MINE }, { "guild", L.ACH_TAB_GUILD } } end,
+    function() return V.tab end, function(v) V.tab = v; V.sel = nil; V.gsel = nil; UI.Refresh() end)
+  p.tabs:SetPoint("TOPLEFT", 0, -22); p.tabs:SetPoint("RIGHT", p, "RIGHT", -290, 0)
   p.total = W.Text(p, 11, "muted")
   p.preview = W.Button(p, L.SHOW_PLAQUE, false, 20)
   p.preview:SetPoint("TOPRIGHT", 0, 2)
@@ -24,7 +24,7 @@ local function build(p)
   head.line:SetPoint("RIGHT", p.total, "LEFT", -8, 0)
 
   p.scroll = W.Scroll(p)
-  p.scroll:SetPoint("TOPLEFT", 0, -42); p.scroll:SetPoint("BOTTOMRIGHT", -290, 0)
+  p.scroll:SetPoint("TOPLEFT", 0, -52); p.scroll:SetPoint("BOTTOMRIGHT", -290, 0)
   p.rows = W.Pool(p.scroll.content, function(parent)
     local r = CreateFrame("Button", nil, parent, "BackdropTemplate")
     r:SetHeight(ROW_H - 6)
@@ -152,7 +152,7 @@ function V.Save()
   local p = V.panel
   local ed = p.ed
   local idx = V.sel
-  local cur = idx and A.List()[idx]
+  local cur = idx and (V.list or A.List())[idx]
   if not cur then return end
   A.Edit(cur.id, function(a)
     local name = ed.NAME:GetText()
@@ -194,9 +194,13 @@ local function refresh(p)
     if pa ~= pb then return pa > pb end
     return GA.Name(a) < GA.Name(b)
   end)
+  p.tabs:Refresh()
+  local guildTab = V.tab == "guild"
+  if guildTab then list = {} else gdefs = {} end
+  p.gHead:SetShown(guildTab); p.mHead:SetShown(not guildTab)
   local y = 0
   p.gHead:ClearAllPoints(); p.gHead:SetPoint("TOPLEFT", 2, -y); p.gHead:SetText(L.GA_HEAD .. U.Color(T.Hex(th.muted), "  " .. L.GA_HEAD_SUB))
-  y = y + 20
+  if guildTab then y = y + 20 end
   for i, d in ipairs(gdefs) do
     local c = p.cards:Get(i)
     local x = states[d.id] or { def = d, have = 0, tier = 0, next = d.tiers[1], tierTs = {}, seasons = {}, top = {}, mine = 0 }
@@ -234,9 +238,19 @@ local function refresh(p)
     y = y + GROW_H
   end
   p.cards:HideFrom(#gdefs + 1)
-  y = y + 6
-  p.mHead:ClearAllPoints(); p.mHead:SetPoint("TOPLEFT", 2, -y); p.mHead:SetText(L.ACH_MINE .. U.Color(T.Hex(th.muted), "  " .. L.ACH_MINE_HINT))
-  y = y + 20
+  if not guildTab then
+    p.mHead:ClearAllPoints(); p.mHead:SetPoint("TOPLEFT", 2, -y); p.mHead:SetText(L.ACH_MINE .. U.Color(T.Hex(th.muted), "  " .. L.ACH_MINE_HINT))
+    y = y + 20
+  end
+  -- earned on top, the rest below (each group keeps its order; the editor uses the same list)
+  local pos, sorted = {}, {}
+  for i, a in ipairs(list) do pos[a] = i; sorted[i] = a end
+  table.sort(sorted, function(a, b)
+    local ga, gb = A.Has(me, a.id) and 1 or 0, A.Has(me, b.id) and 1 or 0
+    if ga ~= gb then return ga > gb end
+    return pos[a] < pos[b]
+  end)
+  list = sorted; V.list = sorted
   local y0 = y
   for i, a in ipairs(list) do
     local r = p.rows:Get(i)
@@ -264,8 +278,8 @@ local function refresh(p)
     r:SetAlpha((got or sel) and 1 or 0.85)
   end
   p.rows:HideFrom(#list + 1)
-  p.scroll:SetContentHeight(y0 + #list * ROW_H)
-  p.total:SetText(L.ACH_POINTS_TOTAL:format(mine))
+  p.scroll:SetContentHeight(guildTab and y or (y0 + #list * ROW_H))
+  p.total:SetText(guildTab and "" or L.ACH_POINTS_TOTAL:format(mine))
 
   local ed = p.ed
   local a = V.sel and list[V.sel]

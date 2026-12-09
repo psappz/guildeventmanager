@@ -160,6 +160,29 @@ local function build(p)
   card.next:SetPoint("TOPLEFT", card.bar, "BOTTOMLEFT", 0, -6); card.next:SetPoint("RIGHT", card, "RIGHT", -16, 0)
   card.next:SetJustifyH("CENTER")
   card.next:SetSpacing(2)
+  -- 1.4: leadership only: projection and the goal of the next season (change it here)
+  card.lead = W.Text(card, 10, "text")
+  card.lead:SetPoint("TOPLEFT", card.next, "BOTTOMLEFT", 0, -8); card.lead:SetPoint("RIGHT", card, "RIGHT", -16, 0)
+  card.lead:SetJustifyH("CENTER"); card.lead:SetSpacing(2)
+  -- change the goals of this or the next season ("3500" or "500 / 1700 / 3500")
+  local function edit(st, cur)
+    W.Dialog({ text = L.BANNER_GOAL_ASK:format(date("%d.%m.%Y", st)), edit = true,
+      editText = table.concat(cur, " / "), alt = L.BANNER_NEXT_AUTO_BTN,
+      onAlt = function() Pts.SetThresholds(st, nil) end,
+      onAccept = function(text)
+        local th = {}
+        for v in tostring(text or ""):gmatch("%d+") do th[#th + 1] = tonumber(v) end
+        if #th == 1 then th = Pts.FromTop(th[1]) end
+        if #th == 3 and th[1] < th[2] and th[2] < th[3] then Pts.SetThresholds(st, th)
+        else U.Print(L.SET_BANNER_BAD) end
+      end })
+  end
+  card.leadNow = W.Button(card, L.BANNER_NOW_EDIT, false, 20)
+  card.leadNow:SetPoint("TOPRIGHT", card.lead, "BOTTOM", -3, -6)
+  card.leadNow:SetScript("OnClick", function() local b = Pts.Banner(); edit(b.st, b.th) end)
+  card.leadBtn = W.Button(card, L.BANNER_NEXT_EDIT, false, 20)
+  card.leadBtn:SetPoint("TOPLEFT", card.lead, "BOTTOM", 3, -6)
+  card.leadBtn:SetScript("OnClick", function() local b = Pts.Banner(); edit(b.nextSt, b.nextTh) end)
 
   -- stats
   local right = CreateFrame("Frame", nil, p)
@@ -341,12 +364,21 @@ local function refresh(p)
     W.Color(t.name, reached and "title" or "muted")
     t.ring:SetShown(V.preview == i)
   end
+  local how = L.BANNER_HOW_SEASON:format(math.floor(b.value), date("%d.%m.", b.en - 1))
+  local warn = b.warn and ("\n" .. U.Color(U.WARN, L.BANNER_WARN_SHORT:format(math.max(1, math.ceil(b.left / 86400)), math.ceil(b.warn), T.Tier(4)))) or ""
   if b.nextAt then
     p.card.bar:SetValue(math.min(1, (b.value - b.from) / math.max(1, b.nextAt - b.from)))
-    p.card.next:SetText(L.BANNER_NEXT:format(b.nextAt - b.value, T.Tier((b.level + 1))) .. "\n" .. L.BANNER_HOW)
+    p.card.next:SetText(L.BANNER_NEXT:format(math.ceil(b.nextAt - b.value), T.Tier((b.level + 1))) .. "\n" .. how .. warn)
   else
     p.card.bar:SetValue(1)
-    p.card.next:SetText(L.BANNER_MAX .. "\n" .. L.BANNER_HOW)
+    p.card.next:SetText(L.BANNER_MAX .. "\n" .. how)
+  end
+  -- leadership: projection and next season
+  local lead = G.IsLead() or G.IsManager()
+  p.card.lead:SetShown(lead); p.card.leadBtn:SetShown(lead and G.IsManager()); p.card.leadNow:SetShown(lead and G.IsManager())
+  if lead then
+    local nxt = L["BANNER_NEXT_" .. b.nextHow:upper()]:format(date("%d.%m.", b.nextSt), T.Tier(4), b.nextTh[3])
+    p.card.lead:SetText(U.Color(T.Hex(th.muted), L.BANNER_LEAD) .. "\n" .. L.BANNER_PROJ:format(math.floor(b.proj), b.th[3]) .. "\n" .. nxt)
   end
 
   local coin = " " .. U.Coin(true)
