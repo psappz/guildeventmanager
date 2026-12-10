@@ -43,7 +43,11 @@ end
 local function raidChips(p)
   local row = W.Dropdown(p, 420, function()
     local o = {}
-    for _, e in ipairs(R.RaidEvents(true)) do o[#o + 1] = { e.id, raidLabel(e) } end
+    local seen = {}
+    for _, e in ipairs(R.RaidEvents(true)) do o[#o + 1] = { e.id, raidLabel(e) }; seen[e.id] = true end
+    -- 1.4.x: the raid shown may be past or cancelled – it keeps its name (the box showed its id, "Donk6b0f…")
+    local cur = current()
+    if cur and not seen[cur.id] then table.insert(o, 1, { cur.id, raidLabel(cur) }) end
     if #o == 0 then o[1] = { "none", L.RAID_NONE } end
     return o
   end, function() local e = current(); return e and e.id or "none" end, function(v)
@@ -66,13 +70,6 @@ local function roleIcon(parent)
   local tx = parent:CreateTexture(nil, "OVERLAY")
   tx:SetSize(15, 15)
   return tx
-end
-
-local function empty(p, text)
-  p.none = p.none or W.Text(p, 12, "muted")
-  p.none:SetPoint("TOPLEFT", 0, -40)
-  p.none:SetText(text)
-  return p.none
 end
 
 -- text window for the Discord export
@@ -219,7 +216,7 @@ local function buildOverview(p)
     if e then UI.Show("events"); core.UIEvents.OpenDetail(e) end
   end)
 
-  p.box = W.Box(p, 10, 10, "panel2")
+  p.box = UI.Paper(W.Box(p, 10, 10, "panel2"))
   p.box:SetPoint("TOPLEFT", 0, -76); p.box:SetPoint("BOTTOMRIGHT", -330, 0)
   p.scroll = W.Scroll(p.box)
   p.scroll:SetPoint("TOPLEFT", 8, -8); p.scroll:SetPoint("BOTTOMRIGHT", -8, 8)
@@ -228,7 +225,7 @@ local function buildOverview(p)
   p.list:SetSpacing(3)
 
   -- own spec
-  local card = W.Box(p, 320, 250, "panel2")
+  local card = UI.Paper(W.Box(p, 320, 250, "panel2"))
   card:SetPoint("TOPRIGHT", 0, -34)
   p.card = card
   card.head = UI.Section(card, L.RAID_MYSPEC); card.head:SetPoint("TOPLEFT", 10, -10)
@@ -492,7 +489,7 @@ local function buildPlan(p)
   p.grid:SetPoint("TOPLEFT", 0, -56); p.grid:SetPoint("BOTTOMRIGHT", -310, 30)
   p.groups = {}
   for g = 1, 8 do
-    local box = W.Box(p.grid, 10, 10, "panel2")
+    local box = UI.Paper(W.Box(p.grid, 10, 10, "panel2"))
     box.drop = { group = g }
     box.head = W.Text(box, 10, "title"); box.head:SetPoint("TOPLEFT", 6, -4)
     box.fill = W.Text(box, 10, "muted"); box.fill:SetPoint("TOPRIGHT", -6, -4)
@@ -512,7 +509,7 @@ local function buildPlan(p)
   p.hint:SetJustifyH("LEFT"); p.hint:SetWordWrap(true)
 
   -- right column: waiting lists, then buffs / debuffs / utility
-  p.side = W.Box(p, 300, 10, "panel2")
+  p.side = UI.Paper(W.Box(p, 300, 10, "panel2"))
   p.side:SetPoint("TOPRIGHT", 0, -30); p.side:SetPoint("BOTTOM", 0, 0)
   p.sideScroll = W.Scroll(p.side)
   p.sideScroll:SetPoint("TOPLEFT", 6, -6); p.sideScroll:SetPoint("BOTTOMRIGHT", -6, 6)
@@ -697,7 +694,7 @@ local function buildNight(p)
   -- the own task for the chosen boss setup (from the assignments)
   p.mine = W.Text(p, 11, "text"); p.mine:SetPoint("TOPLEFT", 0, -80); p.mine:SetPoint("RIGHT", 0, 0)
   p.mine:SetJustifyH("LEFT"); p.mine:SetWordWrap(false)
-  p.box = W.Box(p, 10, 10, "panel2")
+  p.box = UI.Paper(W.Box(p, 10, 10, "panel2"))
   p.box:SetPoint("TOPLEFT", 0, -100); p.box:SetPoint("BOTTOMRIGHT", 0, 18)
   local x = 8
   p.heads = {}
@@ -788,7 +785,7 @@ local function buildImport(p)
   p.chips = raidChips(p)
   p.help = W.Text(p, 10, "muted"); p.help:SetPoint("TOPLEFT", 0, -30); p.help:SetPoint("RIGHT", 0, 0)
   p.help:SetSpacing(2); p.help:SetText(L.RAID_IMP_HELP)
-  p.box = W.Box(p, 10, 10, "panel2")
+  p.box = UI.Paper(W.Box(p, 10, 10, "panel2"))
   p.box:SetPoint("TOPLEFT", 0, -70); p.box:SetPoint("BOTTOMLEFT", 0, 34); p.box:SetWidth(330)
   local sc = CreateFrame("ScrollFrame", nil, p.box, "UIPanelScrollFrameTemplate")
   sc:SetPoint("TOPLEFT", 6, -6); sc:SetPoint("BOTTOMRIGHT", -26, 6)
@@ -816,7 +813,7 @@ local function buildImport(p)
   p.clearBtn:SetPoint("LEFT", p.read, "RIGHT", 6, 0)
   p.clearBtn:SetScript("OnClick", function() p.edit:SetText(""); V.imp = nil; UI.Refresh() end)
   p.status = W.Text(p, 10, "muted"); p.status:SetPoint("TOPLEFT", p.box, "TOPRIGHT", 12, 0); p.status:SetPoint("RIGHT", 0, 0)
-  p.list = W.Box(p, 10, 10, "panel2")
+  p.list = UI.Paper(W.Box(p, 10, 10, "panel2"))
   p.list:SetPoint("TOPLEFT", p.box, "TOPRIGHT", 12, -20); p.list:SetPoint("BOTTOMRIGHT", 0, 34)
   p.scroll = W.Scroll(p.list)
   p.scroll:SetPoint("TOPLEFT", 6, -6); p.scroll:SetPoint("BOTTOMRIGHT", -6, 6)

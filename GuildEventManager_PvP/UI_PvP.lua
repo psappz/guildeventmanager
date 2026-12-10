@@ -37,7 +37,7 @@ local function build(p)
     p.drumBtns[#p.drumBtns + 1] = b
     prev = b
   end
-  p.drumList = W.Box(left, 10, 96, "panel2")
+  p.drumList = UI.Paper(W.Box(left, 10, 96, "panel2"))
   p.drumList:SetPoint("TOPLEFT", p.drumBtns[1], "BOTTOMLEFT", 0, -10); p.drumList:SetPoint("RIGHT", 0, 0)
   p.drumRows = W.Pool(p.drumList, function(parent)
     local r = CreateFrame("Button", nil, parent)
@@ -55,7 +55,7 @@ local function build(p)
   -- own debts
   p.debtHead = UI.Section(left, "")
   p.debtHead:SetPoint("TOPLEFT", p.drumList, "BOTTOMLEFT", 0, -14)
-  p.debtBox = W.Box(left, 10, 10, "panel2")
+  p.debtBox = UI.Paper(W.Box(left, 10, 10, "panel2"))
   p.debtBox:SetPoint("TOPLEFT", p.debtHead, "BOTTOMLEFT", 0, -8); p.debtBox:SetPoint("BOTTOMRIGHT", 0, 48)
   p.debtRows = W.Pool(p.debtBox, function(parent)
     local r = CreateFrame("Frame", nil, parent)
@@ -93,23 +93,23 @@ local function build(p)
   p.rulesBtn:SetScript("OnClick", function() UI.Show("pvprules") end)
   p.rollHead.line:SetPoint("RIGHT", p.rulesBtn, "LEFT", -8, 0)
 
-  p.roll = W.Box(right, 10, 10, "panel2")
+  p.roll = UI.Paper(W.Box(right, 10, 10, "panel2"))
   p.roll:SetPoint("TOPLEFT", 0, -24); p.roll:SetPoint("BOTTOMRIGHT", 0, 0)
   p.rollScroll = W.Scroll(p.roll)
   p.rollScroll:SetPoint("TOPLEFT", 6, -6); p.rollScroll:SetPoint("BOTTOMRIGHT", -6, 6)
   p.rollRows = W.Pool(p.rollScroll.content, function(parent)
     local r = CreateFrame("Button", nil, parent)
-    r:SetHeight(18)
+    r:SetHeight(20)
     r:RegisterForClicks("RightButtonUp")
-    r.when = W.Text(r, 9, "muted"); r.when:SetPoint("RIGHT", -2, 0); r.when:SetJustifyH("RIGHT")
+    -- 1.4.x: a ruled line under every entry of the honour roll
+    r.sep = r:CreateTexture(nil, "ARTWORK"); r.sep:SetHeight(1); r.sep:SetPoint("BOTTOMLEFT"); r.sep:SetPoint("BOTTOMRIGHT")
+    r.sep:SetColorTexture(0.42, 0.27, 0.12, 0.35)
+    r.when = W.Text(r, 10, "muted"); r.when:SetPoint("RIGHT", -2, 0); r.when:SetJustifyH("RIGHT")
     r.pts = W.Text(r, 11, "title"); r.pts:SetPoint("RIGHT", r.when, "LEFT", -10, 0); r.pts:SetJustifyH("RIGHT"); r.pts:SetWidth(56)
-    r.text = W.Text(r, 10, "text"); r.text:SetPoint("LEFT", 2, 0); r.text:SetPoint("RIGHT", r.pts, "LEFT", -8, 0); r.text:SetWordWrap(false)
+    r.text = W.Text(r, 11, "text"); r.text:SetPoint("LEFT", 2, 0); r.text:SetPoint("RIGHT", r.pts, "LEFT", -8, 0); r.text:SetWordWrap(false)
     r:SetScript("OnClick", function(self)
-      if not G.IsManager() or not self.entry or self.entry.reverted then return end
-      W.OpenMenu(self, function(_, root)
-        root:CreateTitle(G.Display(self.entry.who))
-        root:CreateButton(L.PVP_REVERT, function() Pts.Revert(self.entry.id) end)
-      end)
+      if not G.IsManager() or not self.entry then return end
+      UI.StrikeMenu(self, self.entry)
     end)
     return r
   end)
@@ -125,7 +125,7 @@ local function buildRules(p)
   p.head = UI.Section(p, L.PVP_RULES)
   p.head:SetPoint("TOPLEFT", 0, 0)
   -- rules form (managers edit, everyone can read)
-  p.rules = W.Box(parent, 10, 10, "panel2")
+  p.rules = UI.Paper(W.Box(parent, 10, 10, "panel2"))
   p.rules:SetPoint("TOPLEFT", 0, -24); p.rules:SetPoint("BOTTOMRIGHT", 0, 0)
   p.ruleEdits = {}
   -- built-in rules plus rules of PvP extension modules (GuildEventManagerAPI.PvP.AddRule)
@@ -277,7 +277,8 @@ local function refresh(p)
   p.postOwn:SetShown(chatOn); p.hideOthers:SetShown(chatOn)
 
   -- right side
-  local list = Pts.Entries(function(e) return e.pot == "honor" end)
+  -- 1.4.x: strikes are no deeds of their own; deleted entries are gone
+  local list = Pts.Entries(function(e) return e.pot == "honor" and e.why ~= "revert" and not Pts.IsPurged(e) end)
   local n = 0
   for _, e in ipairs(list) do
     n = n + 1
@@ -287,7 +288,7 @@ local function refresh(p)
     row:ClearAllPoints(); row:SetPoint("TOPLEFT", 0, -(n - 1) * 20); row:SetPoint("RIGHT", p.rollScroll.content, "RIGHT", 0, 0)
     local deed = P.DeedText(e)
     local txt = G.Display(e.who) .. U.Color(T.Hex(th.muted), " · " .. deed .. ((e.zone and e.zone ~= "") and (" · " .. e.zone) or ""))
-    if e.reverted then txt = U.Color("ff808080", G.Display(e.who) .. " · " .. deed .. " · " .. L.PVP_REVERTED) end
+    if e.reverted then txt = txt .. U.Color("ff801410", " · " .. L.PVP_REVERTED) end
     row.text:SetText(txt)
     row.pts:SetText((e.amt > 0 and "+" or "") .. e.amt .. " " .. U.Dot())
     row.when:SetText(date("%d.%m.", e.ts))

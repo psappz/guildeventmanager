@@ -389,20 +389,6 @@ API.Listen(MOD, "MATS", function(data, from)
   end
 end)
 
--- materials with names and what the guild stock holds: { { id, n, name, stock } }
-function K.MatsView(tok)
-  local m = K.Mats(tok)
-  if not m then return nil end
-  local stock = {}
-  for _, rec in pairs(K.Data().stock) do for id, n in pairs(rec.items or {}) do stock[id] = (stock[id] or 0) + n end end
-  local out = {}
-  for _, x in ipairs(m) do
-    local name = K.NameOf("i" .. x[1])
-    out[#out + 1] = { id = x[1], n = x[2], name = name, stock = stock[x[1]] or 0 }
-  end
-  return out
-end
-
 ---------------------------------------------------------------------------
 -- Search and overview
 ---------------------------------------------------------------------------

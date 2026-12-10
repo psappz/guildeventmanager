@@ -107,7 +107,6 @@ ns.AddLocale("ptBR", {
   BANNER_LEVEL = "%s nível %d · %s",
   BANNER_NEXT = "Faltam %d pontos para %s",
   BANNER_MAX = "Nível máximo alcançado.",
-  BANNER_HOW = "PG PvP e de evento da guilda nas últimas 4 semanas",
   TIER_1 = "Tecido",
   TIER_2 = "Emblema",
   TIER_3 = "Troféus",

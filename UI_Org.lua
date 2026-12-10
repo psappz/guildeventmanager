@@ -14,11 +14,6 @@ local function hexRGB(c)
   return tonumber(c:sub(1, 2), 16) / 255, tonumber(c:sub(3, 4), 16) / 255, tonumber(c:sub(5, 6), 16) / 255
 end
 
-local function kindCol(n)
-  local f = (n.kind == "gm" or n.kind == "off" or n.kind == "council" or n.kind == "member") and S.Func("lead") or (n.kind == "raid" and S.Func("raid")) or (n.kind == "cls" and S.Func("cls"))
-  return f and f.col or "ff805c"
-end
-
 -- tree items: posts and, below class leads, their classes
 local function children(p, item)
   if item.cls then return {} end
@@ -140,8 +135,12 @@ local function build(p)
     p.tplArm = nil; self.label:SetText(L.ORG_T_APPLY)
     S.ApplyTemplate(p.tplVal); p.open = {}; p.sel = nil
   end)
+  -- 1.4.x: the chart drawn on a sheet of parchment (the boxes stay dark like plaques)
+  p.chartBg = UI.Paper(CreateFrame("Frame", nil, p, "BackdropTemplate"), 10)
+  p.chartBg:SetPoint("TOPLEFT", -2, -24); p.chartBg:SetPoint("BOTTOMRIGHT", 2, 132)
   p.scroll = W.Scroll(p)
   p.scroll:SetPoint("TOPLEFT", 0, -26); p.scroll:SetPoint("BOTTOMRIGHT", 0, 138)
+  p.scroll:SetFrameLevel(p.chartBg:GetFrameLevel() + 30)
   p.canvas = p.scroll.content
   p.scroll:SetScript("OnSizeChanged", nil)   -- the canvas keeps its own width
   p.zoom = 1
@@ -199,11 +198,23 @@ local function build(p)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(NW, NH)
     W.Paint(b, th.panel, th.line)
+    -- 1.4.x: a name plate of bright brushed metal – polished brass (Horde) or silver (Alliance), four rivets.
+    -- A light backdrop under the plate makes all texts ink dark (Widgets: lightBehind).
+    b:SetBackdropColor(0.82, 0.80, 0.76, 1); b:SetBackdropBorderColor(0.20, 0.17, 0.13, 1)
+    b.plate = b:CreateTexture(nil, "BACKGROUND", nil, 1); b.plate:SetAllPoints()
+    b.plate:SetTexture("Interface\\AddOns\\GuildEventManager\\Media\\metal")
+    if th.key == "alliance" then b.plate:SetVertexColor(0.93, 0.96, 1.00) else b.plate:SetVertexColor(1.00, 0.86, 0.60) end
+    for _, pt in ipairs({ { "TOPLEFT", 5, -5 }, { "TOPRIGHT", -5, -5 }, { "BOTTOMLEFT", 5, 5 }, { "BOTTOMRIGHT", -5, 5 } }) do
+      local rv = b:CreateTexture(nil, "ARTWORK", nil, 1); rv:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask"); rv:SetSize(5, 5)
+      rv:SetPoint(pt[1], pt[2], pt[3])
+      if th.key == "alliance" then rv:SetVertexColor(0.42, 0.45, 0.52) else rv:SetVertexColor(0.45, 0.32, 0.14) end
+    end
     b.stripe = b:CreateTexture(nil, "ARTWORK"); b.stripe:SetHeight(2); b.stripe:SetPoint("TOPLEFT", 1, -1); b.stripe:SetPoint("TOPRIGHT", -1, -1)
     b.kind = W.Text(b, 9, "muted"); b.kind:SetPoint("TOP", 0, -5); b.kind:SetWidth(NW - 6); b.kind:SetJustifyH("CENTER"); b.kind:SetWordWrap(false)
     b.who = W.Text(b, 11, "title"); b.who:SetPoint("TOP", b.kind, "BOTTOM", 0, -2); b.who:SetWidth(NW - 6); b.who:SetJustifyH("CENTER"); b.who:SetWordWrap(false)
     b.sub = W.Text(b, 9, "text"); b.sub:SetPoint("TOP", b.who, "BOTTOM", 0, -2); b.sub:SetWidth(NW - 6); b.sub:SetJustifyH("CENTER"); b.sub:SetWordWrap(false)
     b.list = W.Text(b, 10, "text"); b.list:SetPoint("TOPLEFT", 8, -NH + 2); b.list:SetWidth(NW - 12); b.list:SetJustifyH("LEFT"); b.list:SetSpacing(LINE_H - 10)
+    for _, fs in ipairs({ b.kind, b.who, b.sub, b.list }) do fs:SetShadowColor(1, 1, 1, 0.55); fs:SetShadowOffset(1, -1) end   -- engraved: light edge below
     b.duties = W.Text(b, 9, "text"); b.duties:SetPoint("TOPLEFT", 6, -NH + 2); b.duties:SetWidth(NW - 10); b.duties:SetJustifyH("CENTER"); b.duties:SetSpacing(LINE_H - 9)
     -- + on the bottom edge: grow down; + on the right edge: grow right
     local function edgeBtn(point, x, y, dir)
@@ -434,7 +445,7 @@ local function refresh(p)
     if not b.flat then
       b.flat = true
       b:SetBackdrop({ bgFile = W.BACKDROP.bgFile })
-      b:SetBackdropColor(th.panel[1], th.panel[2], th.panel[3], 1)
+      b:SetBackdropColor(0.82, 0.80, 0.76, 1)   -- light: texts on the metal plate ink dark
     end
     b.stripe:SetHeight(math.max(2, 2 / z))
     local border = (not item.cls and p.sel == item.node.id) and th.title or th.line

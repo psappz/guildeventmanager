@@ -32,111 +32,60 @@ local function build(p)
   local card = W.Box(p, 280, 10, "panel2")
   card:SetPoint("TOPLEFT", 0, 0); card:SetPoint("BOTTOMLEFT", 0, 0)
   p.card = card
-  -- the banner itself grows with the level: 1 cloth, 2 sigil, 3 trophies, 4 flames
-  -- painted card background (leather / parchment), cropped to the card's shape
-  card.bgArt = card:CreateTexture(nil, "BACKGROUND", nil, 1)
-  card.bgArt:SetPoint("TOPLEFT", 1, -1); card.bgArt:SetPoint("BOTTOMRIGHT", -1, 1)
-  card.bgArt:SetTexCoord(0, 1, 0, 0.8)
+  -- the banner itself grows with the level (UI_GuildBanner.lua)
+  card.stone = card:CreateTexture(nil, "BACKGROUND", nil, 2); card.stone:SetPoint("TOPLEFT", 1, -1); card.stone:SetPoint("BOTTOMRIGHT", -1, 1)
+  -- 1.4.x: a view of the capital (an in-game shot of Orgrimmar, players removed);
+  -- a faction without a picture yet gets the stone wall of the guild hall
+  local VIEW = { horde = "view_horde", alliance = "view_alliance" }   -- Orgrimmar, Stormwind gate
+  local view = VIEW[T.Faction()]
+  if view then
+    card.stone:SetTexture("Interface\\AddOns\\GuildEventManager\\Media\\" .. view)
+  else
+    UI.Material(card.stone, "stone", "stone")
+  end
+  -- the card is dark behind the picture: texts keep their light colours (the light
+  -- Alliance theme would darken them), and a dark band carries the texts below
+  card:SetBackdropColor(0.06, 0.05, 0.05, 1)
+  card.band = card:CreateTexture(nil, "BACKGROUND", nil, 4); card.band:SetPoint("BOTTOMLEFT", 1, 1); card.band:SetPoint("BOTTOMRIGHT", -1, 1)
+  card.band:SetHeight(300); card.band:SetColorTexture(1, 1, 1, 1)
+  UI.Grad(card.band, "VERTICAL", { 0.03, 0.02, 0.02, 0.86 }, { 0.03, 0.02, 0.02, 0 })
+  card.band2 = card:CreateTexture(nil, "BACKGROUND", nil, 4); card.band2:SetPoint("BOTTOMLEFT", 1, 1); card.band2:SetPoint("BOTTOMRIGHT", -1, 1)
+  card.band2:SetHeight(230); card.band2:SetColorTexture(0.03, 0.02, 0.02, 0.45)
+  card.dark = card:CreateTexture(nil, "BACKGROUND", nil, 3); card.dark:SetPoint("TOPLEFT", 1, -1); card.dark:SetPoint("BOTTOMRIGHT", -1, 1)
+  card.dark:SetColorTexture(1, 1, 1, 1)
+  -- darker where the texts are (bottom), lighter behind the banner
+  if view then UI.Grad(card.dark, "VERTICAL", { 0, 0, 0, 0.78 }, { 0, 0, 0, 0.22 })
+  else UI.Grad(card.dark, "VERTICAL", { 0, 0, 0, 0.7 }, { 0, 0, 0, 0.15 }) end
+  UI.Round(card, 10, th.panel)
   local scene = CreateFrame("Frame", nil, card)
-  scene:SetSize(250, V.ART_SIZE); scene:SetPoint("TOP", 0, -2)
+  scene:SetSize(250, 232); scene:SetPoint("TOP", 0, -2)
   card.scene = scene
   -- the guild banner from the tabard (UI_GuildBanner.lua)
   scene.gb = UI.GuildBanner(card, 282, true)
   scene.gb:SetPoint("TOP", card, "TOP", 0, -4)
-  -- painted banner (Media\\banner_<faction>_<stage>.tga) where it exists for this faction
-  scene.art = scene:CreateTexture(nil, "ARTWORK", nil, 2)
-  scene.art:SetSize(V.ART_SIZE, V.ART_SIZE); scene.art:SetPoint("TOP", 0, 0)
-  -- the faction crest in the empty ring of the painted cloth (stage 2 and up)
-  scene.artSigil = scene:CreateTexture(nil, "ARTWORK", nil, 4)
-  -- flickering glow on the painted braziers (stage 4): the flame sprite, additive
-  scene.glow = CreateFrame("Frame", nil, scene)
-  scene.glow:SetAllPoints()
-  scene.glowL = scene.glow:CreateTexture(nil, "OVERLAY")
-  scene.glowR = scene.glow:CreateTexture(nil, "OVERLAY")
-  for _, g in ipairs({ scene.glowL, scene.glowR }) do
-    g:SetTexture("Interface\\AddOns\\GuildEventManager\\Media\\flame"); g:SetBlendMode("ADD")
-  end
-  local gag = scene.glow:CreateAnimationGroup()
-  gag:SetLooping("BOUNCE")
-  local ga = gag:CreateAnimation("Alpha")
-  ga:SetFromAlpha(0.15); ga:SetToAlpha(0.6); ga:SetDuration(0.45); ga:SetSmoothing("IN_OUT")
-  scene.glowAnim = gag
-  local gold = { 0.83, 0.66, 0.30 }
-  local function tex(layer, sub)
-    local t = scene:CreateTexture(nil, layer, nil, sub or 0)
-    t:SetTexture("Interface\\Buttons\\WHITE8X8")
-    return t
-  end
-  scene.pole = tex("BACKGROUND", 1); scene.pole:SetSize(5, 170); scene.pole:SetPoint("TOP", 0, -10)
-  scene.pole:SetVertexColor(0.42, 0.28, 0.16)
-  scene.bar = tex("BORDER", 1); scene.bar:SetSize(108, 5); scene.bar:SetPoint("TOP", 0, -14)
-  scene.bar:SetVertexColor(gold[1], gold[2], gold[3])
-  scene.tip = tex("BORDER", 2); scene.tip:SetSize(10, 10); scene.tip:SetPoint("TOP", 0, -2)
-  scene.tip:SetVertexColor(gold[1], gold[2], gold[3]); scene.tip:SetRotation(math.rad(45))
-  -- cloth with gold edges and a swallowtail (a square in the card colour cuts the notch)
-  scene.cloth = tex("ARTWORK", 0); scene.cloth:SetSize(88, 112); scene.cloth:SetPoint("TOP", scene.bar, "BOTTOM", 0, 0)
-  scene.edgeL = tex("ARTWORK", 1); scene.edgeL:SetSize(3, 112); scene.edgeL:SetPoint("TOPLEFT", scene.cloth, "TOPLEFT")
-  scene.edgeR = tex("ARTWORK", 1); scene.edgeR:SetSize(3, 112); scene.edgeR:SetPoint("TOPRIGHT", scene.cloth, "TOPRIGHT")
-  for _, e in ipairs({ scene.edgeL, scene.edgeR }) do e:SetVertexColor(gold[1], gold[2], gold[3]) end
-  scene.notch = tex("ARTWORK", 3); scene.notch:SetSize(34, 34); scene.notch:SetPoint("CENTER", scene.cloth, "BOTTOM", 0, 0)
-  scene.notch:SetRotation(math.rad(45))
-  -- 2: sigil (faction crest) on the cloth
-  scene.sigil = scene:CreateTexture(nil, "ARTWORK", nil, 4)
-  scene.sigil:SetSize(62, 62); scene.sigil:SetPoint("CENTER", scene.cloth, "CENTER", 0, 8)
-  -- 3: trophies at the foot of the pole
-  local function roundIcon(path, size, layer, parent)
-    parent = parent or scene
-    local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, 5)
-    t:SetSize(size, size); t:SetTexture(path)
-    local m = parent:CreateMaskTexture()
-    m:SetAllPoints(t)
-    m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    t:AddMaskTexture(m)
-    return t
-  end
-  scene.trophyL = roundIcon("Interface\\Icons\\INV_Misc_Head_Dragon_01", 34)
-  scene.trophyL:SetPoint("BOTTOMRIGHT", scene, "BOTTOM", -10, 4)
-  scene.trophyR = roundIcon("Interface\\Icons\\INV_Misc_Head_Dragon_01", 34)
-  scene.trophyR:SetPoint("BOTTOMLEFT", scene, "BOTTOM", 10, 4)
-  scene.trophyR:SetTexCoord(1, 0, 0, 1)
-  -- 4: flames left and right of the banner, flickering (own frame, so only they flicker)
-  scene.flames = CreateFrame("Frame", nil, scene)
-  scene.flames:SetAllPoints()
-  scene.flameL = roundIcon("Interface\\Icons\\Spell_Fire_Fire", 40, "OVERLAY", scene.flames)
-  scene.flameL:SetPoint("CENTER", scene, "TOPLEFT", 26, -100)
-  scene.flameR = roundIcon("Interface\\Icons\\Spell_Fire_Fire", 40, "OVERLAY", scene.flames)
-  scene.flameR:SetPoint("CENTER", scene, "TOPRIGHT", -26, -100)
-  scene.flameR:SetTexCoord(1, 0, 0, 1)
-  for _, fl in ipairs({ scene.flameL, scene.flameR }) do fl:SetBlendMode("ADD") end
-  local ag = scene.flames:CreateAnimationGroup()
-  ag:SetLooping("BOUNCE")
-  local fade = ag:CreateAnimation("Alpha")
-  fade:SetFromAlpha(1); fade:SetToAlpha(0.55); fade:SetDuration(0.7); fade:SetSmoothing("IN_OUT")
-  scene.flicker = ag
   scene.preview = W.Text(card, 9, "muted")
   scene.preview:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, -6)
 
-  card.guild = W.Text(card, 16, "title")
+  card.guild = W.Text(card, 16); W.SetFont(card.guild, "Fonts\\MORPHEUS.TTF", 20, ""); card.guild:SetTextColor(0.96, 0.86, 0.6)
+  card.guild:SetShadowColor(0, 0, 0, 1); card.guild:SetShadowOffset(1, -1)
   card.guild:SetPoint("TOP", card, "TOP", 0, -292)   -- below the guild banner (282 px from -4)
   card.guild:SetJustifyH("CENTER")
-  card.level = W.Text(card, 13, "title")
+  card.level = W.Text(card, 13); card.level:SetTextColor(0.86, 0.70, 0.34); card.level:SetShadowColor(0, 0, 0, 1); card.level:SetShadowOffset(1, -1)
   card.level:SetPoint("TOP", card.guild, "BOTTOM", 0, -8)
   card.level:SetJustifyH("CENTER")
   -- the four stages; a click shows that stage on the banner (preview), a second click ends it
   card.tiers = {}
-  local TIER_ICON = { nil, nil, "Interface\\Icons\\INV_Misc_Head_Dragon_01", "Interface\\Icons\\Spell_Fire_Fire" }
   for i = 1, 4 do
     local t = CreateFrame("Button", nil, card)
     t:SetSize(56, 62)
     t:SetPoint("TOPLEFT", card, "TOPLEFT", 14 + (i - 1) * 64, -352)
     t.icon = t:CreateTexture(nil, "ARTWORK")
     t.icon:SetPoint("TOP"); t.icon:SetSize(44, 44)
-    t.fallback = TIER_ICON[i]
     t.ring = t:CreateTexture(nil, "OVERLAY")
     t.ring:SetPoint("CENTER", t.icon, "CENTER"); t.ring:SetSize(52, 52)
     t.ring:SetTexture("Interface\\Buttons\\UI-ActionButton-Border"); t.ring:SetBlendMode("ADD")
     t.ring:Hide()
-    t.name = W.Text(t, 9, "muted")
+    t.name = W.Text(t, 10); t.name:SetShadowColor(0, 0, 0, 1); t.name:SetShadowOffset(1, -1)
     t.name:SetPoint("TOP", t.icon, "BOTTOM", 0, -4)
     t.name:SetJustifyH("CENTER")
     t.level = i
@@ -156,14 +105,32 @@ local function build(p)
   end
   card.bar = W.Bar(card, 8)
   card.bar:SetPoint("TOPLEFT", 16, -424); card.bar:SetPoint("RIGHT", -16, 0)
-  card.next = W.Text(card, 10, "muted")
+  -- gold on a dark groove with a thin gold edge, the same for both factions
+  card.bar:SetStatusBarColor(0.93, 0.75, 0.32)
+  card.barBg = card:CreateTexture(nil, "ARTWORK", nil, -1); card.barBg:SetPoint("TOPLEFT", card.bar, "TOPLEFT", -2, 2)
+  card.barBg:SetPoint("BOTTOMRIGHT", card.bar, "BOTTOMRIGHT", 2, -2); card.barBg:SetColorTexture(0.62, 0.48, 0.2, 1)
+  card.barIn = card:CreateTexture(nil, "ARTWORK", nil, 0); card.barIn:SetPoint("TOPLEFT", card.bar, "TOPLEFT", -1, 1)
+  card.barIn:SetPoint("BOTTOMRIGHT", card.bar, "BOTTOMRIGHT", 1, -1); card.barIn:SetColorTexture(0.04, 0.03, 0.02, 1)
+  card.next = W.Text(card, 10); card.next:SetTextColor(0.88, 0.82, 0.70); card.next:SetShadowColor(0, 0, 0, 1); card.next:SetShadowOffset(1, -1)
   card.next:SetPoint("TOPLEFT", card.bar, "BOTTOMLEFT", 0, -6); card.next:SetPoint("RIGHT", card, "RIGHT", -16, 0)
   card.next:SetJustifyH("CENTER")
   card.next:SetSpacing(2)
   -- 1.4: leadership only: projection and the goal of the next season (change it here)
-  card.lead = W.Text(card, 10, "text")
-  card.lead:SetPoint("TOPLEFT", card.next, "BOTTOMLEFT", 0, -8); card.lead:SetPoint("RIGHT", card, "RIGHT", -16, 0)
-  card.lead:SetJustifyH("CENTER"); card.lead:SetSpacing(2)
+  -- leadership: projection and goals behind a small button at the top left of the
+  -- card (1.4.x: as text below the bar it ran out of the card); a click offers the changes
+  card.leadTip = CreateFrame("Button", nil, card)
+  card.leadTip:SetSize(90, 18); card.leadTip:SetPoint("TOPLEFT", 8, -6); card.leadTip:SetFrameLevel(card:GetFrameLevel() + 30)
+  card.lead = W.Text(card.leadTip, 10); card.lead:SetPoint("LEFT", 0, 0); card.lead:SetTextColor(0.96, 0.80, 0.40)
+  card.lead:SetShadowColor(0, 0, 0, 1); card.lead:SetShadowOffset(1, -1)
+  card.leadTip:SetScript("OnEnter", function(self)
+    if not self.lines then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(L.BANNER_LEAD, 1, 0.82, 0)
+    for _, l in ipairs(self.lines) do GameTooltip:AddLine(l, 1, 1, 1, true) end
+    if G.IsManager() then GameTooltip:AddLine(L.BANNER_LEAD_CLICK, 0.6, 0.8, 1, true) end
+    GameTooltip:Show()
+  end)
+  card.leadTip:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- change the goals of this or the next season ("3500" or "500 / 1700 / 3500")
   local function edit(st, cur)
     W.Dialog({ text = L.BANNER_GOAL_ASK:format(date("%d.%m.%Y", st)), edit = true,
@@ -177,21 +144,22 @@ local function build(p)
         else U.Print(L.SET_BANNER_BAD) end
       end })
   end
-  card.leadNow = W.Button(card, L.BANNER_NOW_EDIT, false, 20)
-  card.leadNow:SetPoint("TOPRIGHT", card.lead, "BOTTOM", -3, -6)
-  card.leadNow:SetScript("OnClick", function() local b = Pts.Banner(); edit(b.st, b.th) end)
-  card.leadBtn = W.Button(card, L.BANNER_NEXT_EDIT, false, 20)
-  card.leadBtn:SetPoint("TOPLEFT", card.lead, "BOTTOM", 3, -6)
-  card.leadBtn:SetScript("OnClick", function() local b = Pts.Banner(); edit(b.nextSt, b.nextTh) end)
+  card.leadTip:SetScript("OnClick", function(self)
+    if not G.IsManager() then return end
+    GameTooltip:Hide()
+    W.OpenMenu(self, function(_, root)
+      root:CreateButton(L.BANNER_NOW_EDIT, function() local b = Pts.Banner(); edit(b.st, b.th) end)
+      root:CreateButton(L.BANNER_NEXT_EDIT, function() local b = Pts.Banner(); edit(b.nextSt, b.nextTh) end)
+    end)
+  end)
 
   -- stats
   local right = CreateFrame("Frame", nil, p)
   right:SetPoint("TOPLEFT", card, "TOPRIGHT", 14, 0); right:SetPoint("BOTTOMRIGHT", 0, 0)
   p.stats = {}
   for i = 1, 3 do
-    local s = W.Box(right, 10, 52, "panel2")
-    s.label = W.Text(s, 10, "muted"); s.label:SetPoint("TOPLEFT", 10, -8)
-    s.value = W.Text(s, 18, "title"); s.value:SetPoint("BOTTOMLEFT", 10, 8)
+    local s = UI.Plaque(right); s:SetHeight(56); s:EnableMouse(false)
+    s.info:Hide()
     p.stats[i] = s
   end
   p.stats[1]:SetPoint("TOPLEFT", 0, 0)
@@ -218,12 +186,16 @@ local function build(p)
   end
   head.line:SetPoint("RIGHT", prev, "LEFT", -8, 0)
 
+  p.rankPaper = CreateFrame("Frame", nil, right)
+  p.rankPaper:SetPoint("TOPLEFT", 0, -86 - Y); p.rankPaper:SetPoint("BOTTOMRIGHT", 0, 0)
+  p.rankPaper.t = p.rankPaper:CreateTexture(nil, "BACKGROUND"); p.rankPaper.t:SetAllPoints(); UI.SetPaper(p.rankPaper.t)
+  UI.Round(p.rankPaper, 9, th.panel)
   p.colHead = CreateFrame("Frame", nil, right)
-  p.colHead:SetPoint("TOPLEFT", 0, -90 - Y); p.colHead:SetPoint("RIGHT", right, "RIGHT", 0, 0); p.colHead:SetHeight(16)
+  p.colHead:SetPoint("TOPLEFT", 10, -92 - Y); p.colHead:SetPoint("RIGHT", right, "RIGHT", -10, 0); p.colHead:SetHeight(16)
   p.colHead.cells = {}
 
   p.scroll = W.Scroll(right)
-  p.scroll:SetPoint("TOPLEFT", 0, -108 - Y); p.scroll:SetPoint("BOTTOMRIGHT", 0, 0)
+  p.scroll:SetPoint("TOPLEFT", 10, -110 - Y); p.scroll:SetPoint("BOTTOMRIGHT", -10, 8)
   p.rows = W.Pool(p.scroll.content, function(parent)
     local r = CreateFrame("Button", nil, parent)
     r:SetHeight(ROW_H)
@@ -275,24 +247,6 @@ local function layoutCells(owner, list, cells, size, color)
   for i = #list + 1, #cells do cells[i]:Hide() end
 end
 
--- painted stages per faction (files in Media); missing stages use the highest
--- painted one plus the drawn trophies / flames, a faction without art the drawn banner
-V.ART = {}   -- the old painted banners are replaced by the guild banner (UI_GuildBanner.lua)
-V.ART_SIZE = 232
--- positions on the painted images (fractions of the image): ring of the sigil,
--- flames of the braziers; measured on the ChatGPT art
-V.ART_POS = {
-  horde = { emblem = true, ring = { 0.5, 0.339, 0.34 }, flames = { { 0.158, 0.575 }, { 0.845, 0.58 } } },
-  alliance = { emblem = true, ring = { 0.5, 0.337, 0.34 }, flames = { { 0.148, 0.53 }, { 0.852, 0.53 } } },
-}
-local function artFor(level)
-  local list = V.ART[T.Faction()]
-  if not list then return nil end
-  local best
-  for _, n in ipairs(list) do if n <= level then best = n end end
-  return best and ("Interface\\AddOns\\GuildEventManager\\Media\\banner_" .. T.Faction() .. "_" .. best), best
-end
-
 local function refresh(p)
   local th = T.Current()
   local b = Pts.Banner()
@@ -302,54 +256,7 @@ local function refresh(p)
   -- banner picture: the reached level, or the stage the manager clicked (preview)
   local lvl = V.preview or b.level
   local sc = p.card.scene
-  local c = th.banner
-  sc.cloth:SetVertexColor(c[1], c[2], c[3])
-  if sc.cloth.SetGradient and CreateColor then
-    sc.cloth:SetGradient("VERTICAL", CreateColor(c[1] * 0.6, c[2] * 0.6, c[3] * 0.6, 1), CreateColor(c[1], c[2], c[3], 1))
-  end
-  local bg = th.panel2
-  sc.notch:SetVertexColor(bg[1], bg[2], bg[3])
-  sc.sigil:SetTexture(th.crest)
-  local show = { cloth = lvl >= 1, sigil = lvl >= 2, trophies = lvl >= 3, flames = lvl >= 4 }
   sc.gb:Set(lvl, T.Faction())
-  local art, artStage = artFor(lvl)
-  sc.art:SetShown(false)
-  local drawn = false
-  show.trophies, show.flames = false, false
-  for _, x in ipairs({ sc.pole, sc.bar, sc.tip }) do x:SetShown(drawn) end
-  for _, x in ipairs({ sc.cloth, sc.edgeL, sc.edgeR, sc.notch }) do x:SetShown(drawn and show.cloth) end
-  sc.sigil:SetShown(drawn and show.sigil)
-  local pos = V.ART_POS[T.Faction()]
-  local S = V.ART_SIZE
-  sc.artSigil:SetTexture(th.crest)
-  if pos then
-    sc.artSigil:SetSize(S * pos.ring[3], S * pos.ring[3])
-    sc.artSigil:ClearAllPoints(); sc.artSigil:SetPoint("CENTER", sc.art, "TOPLEFT", S * pos.ring[1], -S * pos.ring[2])
-  end
-  -- the painted stages 2-4 carry their own emblem; the crest is only for stages without one
-  sc.artSigil:SetShown(art ~= nil and show.sigil and artStage >= 2 and not (pos and pos.emblem))
-  -- painted trophies / flames replace the drawn ones
-  local paintedTrophies = art ~= nil and artStage >= 3
-  local paintedFlames = art ~= nil and artStage >= 4
-  show.trophies = show.trophies and not paintedTrophies
-  local glow = paintedFlames and pos ~= nil
-  sc.glow:SetShown(glow)
-  if glow then
-    for k, g in ipairs({ sc.glowL, sc.glowR }) do
-      local f = pos.flames[k]
-      g:SetSize(S * 0.09, S * 0.18)
-      g:ClearAllPoints(); g:SetPoint("CENTER", sc.art, "TOPLEFT", S * f[1], -S * f[2])
-    end
-    if not sc.glowAnim:IsPlaying() then sc.glowAnim:Play() end
-  else
-    sc.glowAnim:Stop()
-  end
-  if paintedFlames then show.flames = false end
-  local bgFile = "Interface\\AddOns\\GuildEventManager\\Media\\bg_" .. T.Faction()
-  p.card.bgArt:SetTexture(bgFile)
-  sc.trophyL:SetShown(show.trophies); sc.trophyR:SetShown(show.trophies)
-  sc.flames:SetShown(show.flames)
-  if show.flames then if not sc.flicker:IsPlaying() then sc.flicker:Play() end else sc.flicker:Stop() end
   sc.preview:SetText(V.preview and L.BANNER_PREVIEW:format(T.Tier(V.preview)) or "")
   for i, t in ipairs(p.card.tiers) do
     t.name:SetText(T.Tier(i))
@@ -360,8 +267,8 @@ local function refresh(p)
     t.mini:Set(i, T.Faction())
     t.icon:SetTexture(nil)
     local reached = i <= b.level
-    t.mini:SetAlpha(reached and 1 or 0.4)
-    W.Color(t.name, reached and "title" or "muted")
+    t.mini:SetAlpha(reached and 1 or 0.6)
+    if reached then t.name:SetTextColor(0.96, 0.80, 0.40) else t.name:SetTextColor(0.66, 0.62, 0.56) end
     t.ring:SetShown(V.preview == i)
   end
   local how = L.BANNER_HOW_SEASON:format(math.floor(b.value), date("%d.%m.", b.en - 1))
@@ -375,10 +282,12 @@ local function refresh(p)
   end
   -- leadership: projection and next season
   local lead = G.IsLead() or G.IsManager()
-  p.card.lead:SetShown(lead); p.card.leadBtn:SetShown(lead and G.IsManager()); p.card.leadNow:SetShown(lead and G.IsManager())
+  p.card.leadTip:SetShown(lead)
   if lead then
     local nxt = L["BANNER_NEXT_" .. b.nextHow:upper()]:format(date("%d.%m.", b.nextSt), T.Tier(4), b.nextTh[3])
-    p.card.lead:SetText(U.Color(T.Hex(th.muted), L.BANNER_LEAD) .. "\n" .. L.BANNER_PROJ:format(math.floor(b.proj), b.th[3]) .. "\n" .. nxt)
+    p.card.lead:SetText(L.BANNER_LEAD_SHORT .. " (?)")
+    p.card.leadTip:SetWidth(math.max(60, (p.card.lead:GetStringWidth() or 60) + 4))
+    p.card.leadTip.lines = { L.BANNER_PROJ:format(math.floor(b.proj), b.th[3]), nxt }
   end
 
   local coin = " " .. U.Coin(true)
@@ -398,7 +307,7 @@ local function refresh(p)
   for i, col in ipairs(c) do
     local t = col.id == "#" and "#" or col.id == "name" and L.COL_MEMBER or col.id == "total" and L.COL_TOTAL
       or (col.pot.name or L[col.pot.nameKey])
-    p.colHead.cells[i]:SetText(t)
+    p.colHead.cells[i]:SetText(t); UI.Ink(p.colHead.cells[i], { 0.32, 0.10, 0.04 })
   end
 
   local list = Pts.Ranking(V.period)
@@ -412,20 +321,20 @@ local function refresh(p)
       row:ClearAllPoints()
       row:SetPoint("TOPLEFT", 0, -(n - 1) * ROW_H); row:SetPoint("RIGHT", p.scroll.content, "RIGHT", 0, 0)
       row:SetWidth(p.scroll.content:GetWidth())
-      if r.key == my then row.hl:SetColorTexture(th.accent[1], th.accent[2], th.accent[3], 0.25)
-      elseif n % 2 == 0 then row.hl:SetColorTexture(0, 0, 0, 0.12)
+      if r.key == my then row.hl:SetColorTexture(0.70, 0.45, 0.10, 0.22)
+      elseif n % 2 == 0 then row.hl:SetColorTexture(0.45, 0.28, 0.08, 0.08)
       else row.hl:SetColorTexture(0, 0, 0, 0) end
       layoutCells(row, c, row.cells, 11, "text")
       for j, col in ipairs(c) do
         local fs = row.cells[j]
-        if col.id == "#" then fs:SetText(n .. "."); W.Color(fs, "title")
+        if col.id == "#" then fs:SetText(n .. "."); UI.Ink(fs, { 0.52, 0.08, 0.04 })
         elseif col.id == "name" then
           local h = ns.Achievements.HonorName(r.key)
-          local tw = (r.alts and #r.alts > 0) and U.Color(T.Hex(th.muted), "  " .. L.PS_ALTS:format(#r.alts)) or ""
-          fs:SetText(G.Display(r.key) .. (h and U.Color(T.Hex(th.muted), " · " .. h) or "") .. tw)
-          W.Color(fs, "text")
-        elseif col.id == "total" then fs:SetText(math.floor(r.total) .. " " .. U.Dot()); W.Color(fs, "title")
-        else fs:SetText(r.pots[col.id] and math.floor(r.pots[col.id]) or "–"); W.Color(fs, "text") end
+          local tw = (r.alts and #r.alts > 0) and U.Color("ff6a5030", "  " .. L.PS_ALTS:format(#r.alts)) or ""
+          fs:SetText(G.Display(r.key) .. (h and U.Color("ff6a5030", " · " .. h) or "") .. tw)
+          UI.Ink(fs, UI.INK[(G.roster[r.key] and G.roster[r.key].class) or ""] or UI.INK_TEXT)
+        elseif col.id == "total" then fs:SetText(math.floor(r.total) .. " " .. U.Dot()); UI.Ink(fs, { 0.52, 0.08, 0.04 })
+        else fs:SetText(r.pots[col.id] and math.floor(r.pots[col.id]) or "–"); UI.Ink(fs, UI.INK_TEXT) end
       end
     end
   end

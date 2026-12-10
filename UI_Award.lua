@@ -58,7 +58,7 @@ end
 local function buildAward(p)
   local th = T.Current()
   -- members (left)
-  local left = W.Box(p, 270, 10, "panel2")
+  local left = UI.Paper(W.Box(p, 270, 10, "panel2"))
   left:SetPoint("TOPLEFT", 0, 0); left:SetPoint("BOTTOMLEFT", 0, 0)
   p.mHead = W.Text(left, 11, "title"); p.mHead:SetPoint("TOPLEFT", 10, -8)
   p.search = W.Edit(left, 150, 20); p.search:SetPoint("TOPLEFT", 10, -26)
@@ -118,6 +118,7 @@ local function buildAward(p)
       if e then done = done + 1 elseif req then asked = asked + 1 end
     end
     p.msg:SetText(L.AW_DONE:format(done, asked))
+    if done > 0 and UI.Stamp then UI.Stamp(p, "LEFT", p.msg, "RIGHT", 40, 0) end
     if done > 0 then wipe(A.sel); p.reason:SetText("") end
     UI.Refresh()
   end)
@@ -136,7 +137,7 @@ local function buildAward(p)
 
   -- requests to the guild master
   p.rHead = UI.Section(p, L.AW_REQS); p.rHead:SetPoint("TOPLEFT", x, -304); p.rHead:SetPoint("RIGHT", 0, 0)
-  p.rBox = W.Box(p, 10, 10, "panel2")
+  p.rBox = UI.Paper(W.Box(p, 10, 10, "panel2"))
   p.rBox:SetPoint("TOPLEFT", x, -326); p.rBox:SetPoint("BOTTOMRIGHT", 0, 18)
   p.rScroll = W.Scroll(p.rBox)
   p.rScroll:SetPoint("TOPLEFT", 6, -6); p.rScroll:SetPoint("BOTTOMRIGHT", -6, 6)
@@ -217,7 +218,7 @@ local function buildAudit(p)
   p.chips:SetPoint("TOPLEFT", 0, -22); p.chips:SetWidth(300)
   p.hint = W.Text(p, 10, "muted"); p.hint:SetPoint("TOPLEFT", p.chips, "BOTTOMLEFT", 0, -4); p.hint:SetPoint("RIGHT", p, "RIGHT", 0, 0)
   p.hint:SetJustifyH("LEFT"); p.hint:SetText(L.AUD_HINT)
-  p.tBox = W.Box(p, 10, 150, "panel2")
+  p.tBox = UI.Paper(W.Box(p, 10, 150, "panel2"))
   p.tBox:SetPoint("TOPLEFT", p.hint, "BOTTOMLEFT", 0, -8); p.tBox:SetPoint("RIGHT", 0, 0)
   p.th = {}
   for i, c in ipairs(AUD_COLS) do
@@ -238,7 +239,7 @@ local function buildAudit(p)
     return r
   end)
   p.lHead = UI.Section(p, L.AUD_LIST); p.lHead:SetPoint("TOPLEFT", p.tBox, "BOTTOMLEFT", 0, -10); p.lHead:SetPoint("RIGHT", 0, 0)
-  p.lBox = W.Box(p, 10, 10, "panel2")
+  p.lBox = UI.Paper(W.Box(p, 10, 10, "panel2"))
   p.lBox:SetPoint("TOPLEFT", p.lHead, "BOTTOMLEFT", 0, -6); p.lBox:SetPoint("BOTTOMRIGHT", 0, 0)
   p.lScroll = W.Scroll(p.lBox)
   p.lScroll:SetPoint("TOPLEFT", 8, -6); p.lScroll:SetPoint("BOTTOMRIGHT", -8, 6)

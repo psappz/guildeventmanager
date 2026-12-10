@@ -71,7 +71,7 @@ end
 -- Forever returns first and last name separately: UnitName -> "Monaco", "Stenz".
 -- The second value can also be a realm on other clients, so try every spelling.
 function G.UnitKey(unit)
-  local n, second = UnitName(unit)
+  local n, second = U.UnitNames(unit)
   if not n then return nil end
   if second and second ~= "" then
     return G.Resolve(n .. " " .. second) or G.Resolve(n .. "-" .. second) or G.Resolve(n)
@@ -83,7 +83,7 @@ function G.MyKey()
   if ns.demo then return G.demoMe end
   local k = G.UnitKey("player")
   if k then return k end
-  local n, second = UnitName("player")
+  local n, second = U.UnitNames("player")
   if second and second ~= "" then return G.Key(n .. " " .. second) end
   return G.Key(n)
 end
@@ -158,7 +158,7 @@ end
 -- once per session (plus "check again" and a guild change), and the result is
 -- kept per guild in the saved variables.
 local function inCombat()
-  return (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) or false
+  return U.InCombat()
 end
 
 function G.ReadMarker()

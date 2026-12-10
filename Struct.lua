@@ -142,9 +142,6 @@ end
 ---------------------------------------------------------------------------
 -- Addon ranks
 ---------------------------------------------------------------------------
-function S.Rank(id)
-  for i, r in ipairs(S.Get().ranks) do if r.id == id then return r, i end end
-end
 
 -- The addon rank of a member (person): set one, else the first with his WoW rank
 function S.MemberRank(key)

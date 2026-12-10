@@ -217,7 +217,10 @@ local function dispatch(body, senderName, dist)
 end
 
 function C.OnMessage(prefix, text, dist, senderName)
-  if prefix ~= C.PREFIX or not text then return end
+  -- 1.4.1: chat arguments checked for secret and type before any comparison
+  local sec = U.IsSecret
+  if sec(prefix) or sec(text) or sec(dist) or sec(senderName) then return end
+  if prefix ~= C.PREFIX or type(text) ~= "string" or type(senderName) ~= "string" then return end
   ns.Perf.Count("comm in")
   if not G.IsActivated() then return end     -- guild master has not activated the addon
   if ns.demo then return end                 -- demo data must not mix with real messages

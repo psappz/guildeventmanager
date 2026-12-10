@@ -107,7 +107,6 @@ ns.AddLocale("frFR", {
   BANNER_LEVEL = "%s niveau %d · %s",
   BANNER_NEXT = "Encore %d points jusqu'à %s",
   BANNER_MAX = "Niveau maximal atteint.",
-  BANNER_HOW = "PG JcJ et d'événement de la guilde sur les 4 dernières semaines",
   TIER_1 = "Étoffe",
   TIER_2 = "Emblème",
   TIER_3 = "Trophées",

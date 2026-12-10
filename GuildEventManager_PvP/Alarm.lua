@@ -98,11 +98,14 @@ function P.CheckWanted(unit, name)
   lastAlarm[k] = GetTime()
   local info = { name = name, reasons = reasons }
   if unit then
-    local okL, lvl = pcall(UnitLevel, unit)
-    local okC, cname, class = pcall(UnitClass, unit)
-    info.level = okL and tonumber(lvl) or nil
-    info.className = okC and type(cname) == "string" and cname or nil
-    info.class = okC and type(class) == "string" and class or nil
+    -- 1.4.1: each value checked for secret before it is used (a call that worked can still hide it)
+    local lvl = U.UnitVal(UnitLevel, unit)
+    info.level = type(lvl) == "number" and lvl or nil
+    if UnitClass then
+      local cname, class = UnitClass(unit)
+      info.className = (not U.IsSecret(cname) and type(cname) == "string") and cname or nil
+      info.class = (not U.IsSecret(class) and type(class) == "string") and class or nil
+    end
     local src = SOURCE[unit] or (unit:find("^nameplate") and "PVP_AL_SRC_PLATE") or "PVP_AL_SRC_GROUP"
     info.source = L[src]
   end

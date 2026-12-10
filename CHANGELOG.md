@@ -1,5 +1,44 @@
 # GuildEventManager
 
+## 1.4.1
+
+### A new look
+- **Parchment, wood and leather instead of flat boxes:** side bar of leather with a stitched seam, header of wood with the guild crest, plaques with brass rivets, rounded corners. Texts on parchment are written in ink.
+- **Honour book as an open book:** two pages, turn with the arrows or the mouse wheel (with a page-turn effect), bookmarks as filters, a "Today" button, a summary of today ("Today the guild defeated seven enemies …"). A click on a day in the calendar turns to that day.
+- **Guild points as a ledger:** account card with a wax seal for the rank, ruled lines, two lines per entry.
+- **Menu with game icons**, sub-tabs as small wooden plaques.
+- **Banner page** with a view of Orgrimmar (Horde) or the Stormwind gate (Alliance).
+- **Events on the guild's notice board** (pinned notes), event details and the event editor on parchment, the preview pinned to the board.
+- **Org chart:** posts as metal name plates (brass for the Horde, silver for the Alliance).
+- **Bounties:** the WANTED posters hang on the board; PvP statistics as plaques.
+- **Settings** written on one sheet of parchment with a seal; input fields as ink lines, check boxes with a brass rim, dropdowns in cream.
+- **Small things:** a seal is pressed onto the page when guild points are booked (with a coin sound); pages fade in; an empty board shows a pinned note; menus of dark leather; a thin bar shows where you are in long lists.
+- **Minimap button** shows your guild's emblem.
+- **The calendar folds away:** a gold line with an arrow at the bottom of the side bar; folded, the menu gets the room. After login or /reload it is open again.
+- Achievements: members see who has earned an achievement and when, as a table.
+
+### Honour book: strike or delete
+- **Two choices for the leadership** (right-click on a line in the honour book or the honour roll):
+  - **Strike** – the points are taken back, the line stays visible with a red "struck" (for someone who cheated).
+  - **Delete completely** – for entries booked by mistake: the points are taken back and the entry disappears for the whole guild (honour book, overview, honour roll, account).
+- The strike itself is no longer a line of its own ("deed struck"); struck lines are readable; the overview leaves struck entries out.
+
+### PvP fixes
+- **Battleground kills are no longer booked as open-world kills.** The kill counter is often hidden during a fight and counted afterwards – after leaving Alterac Valley it was counted in Alterac Mountains and booked with GP. Every honour line now remembers where the kill happened.
+- **Names after long fights:** kills counted after a long fight kept only "(name unknown)" (honour lines older than 10 seconds were dropped). All honour lines since the last count now belong to these kills.
+
+### Faster and smaller
+- **Download about 30 % smaller:** the old painted banner (replaced earlier by the guild banner) and its pictures are gone, together with unused code and texts.
+- **Raids:** the enemy detection rests in dungeons and raids (battlegrounds and arenas unchanged).
+- **Honour book:** level-60 entries are checked through an index, the ledger is sorted only when it changed, turning a page no longer lays out the whole book again.
+- Fewer timers (textures, blood debt checks) and values from the game checked for hidden ("secret") values before they are used.
+
+### Fixes
+- Raids: a cancelled raid showed its internal id ("Donk6b0f…") in the raid list; the current raid now shows with its name.
+
+### Good to know before updating
+- **Everybody should update:** older versions still book battleground kills as open-world kills, and they show deleted entries as struck.
+
 ## 1.4.0
 
 ### Glory: honour book, guild points, achievements

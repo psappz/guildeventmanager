@@ -13,6 +13,17 @@ local CELL_H, HEAD_H, TITLE_H, BTN_H = 22, 12, 16, 18
 local GRID_H = HEAD_H + 6 * CELL_H            -- the week view uses the same height
 local LINE_H = 12
 local HEIGHT = 200   -- 1.0: fixed at the bottom of the side bar, the menu above scrolls
+-- 1.4.1: a gold line with an arrow at the very bottom folds the calendar away (more
+-- room for the menu); folded, the line says "Calendar". Only for this session:
+-- after a login or /reload the calendar is open again.
+local HANDLE_H = 20
+C.HEIGHT, C.HANDLE_H = HEIGHT, HANDLE_H
+local closed = false
+function C.IsClosed() return closed end
+function C.SetClosed(on)
+  closed = on and true or false
+  C.Refresh()
+end
 
 -- colours of the event types; a type may set its own `color = { r, g, b }`
 local COLORS = {
@@ -102,15 +113,29 @@ end
 ---------------------------------------------------------------------------
 -- Build
 ---------------------------------------------------------------------------
+-- 1.4.x: the calendar is a small sheet of parchment; colours as ink
+local INKC = { htitle = { 0.55, 0.08, 0.04 }, nav = { 0.12, 0.07, 0.03 }, navMuted = { 0.45, 0.33, 0.2 } }
+local function ink(fs, key) local c = INKC[key] or INKC.nav; fs:SetTextColor(c[1], c[2], c[3]) end
+
 local function build(side)
   local th = T.Current()
   local f = CreateFrame("Frame", nil, side)
-  f:SetPoint("BOTTOMLEFT", 6, 8); f:SetPoint("BOTTOMRIGHT", -6, 8)
+  f:SetPoint("BOTTOMLEFT", 6, 8 + HANDLE_H); f:SetPoint("BOTTOMRIGHT", -6, 8 + HANDLE_H)
   f:SetHeight(HEIGHT)
   f.line = f:CreateTexture(nil, "ARTWORK")
   f.line:SetHeight(1); f.line:SetPoint("TOPLEFT"); f.line:SetPoint("TOPRIGHT")
-  f.title = W.Text(f, 11, "htitle")
-  f.title:SetPoint("TOPLEFT", 2, -6); f.title:SetPoint("RIGHT", -2, 0)
+  -- the sheet: from the title to above the buttons, with a shadow
+  f.sheetShadow = f:CreateTexture(nil, "BACKGROUND", nil, -1); f.sheetShadow:SetColorTexture(0, 0, 0, 0.5)
+  f.sheet = f:CreateTexture(nil, "BACKGROUND"); UI.SetPaper(f.sheet)
+  f.sheet:SetPoint("TOPLEFT", 0, 0); f.sheet:SetPoint("BOTTOMRIGHT", 0, BTN_H + 5)
+  f.sheetShadow:SetPoint("TOPLEFT", f.sheet, "TOPLEFT", 2, -2); f.sheetShadow:SetPoint("BOTTOMRIGHT", f.sheet, "BOTTOMRIGHT", 2, -2)
+  f.sheetShadow:Hide()   -- (rounded corners: a square shadow would show behind them)
+  -- rounded corners in the colour of the leather around it
+  f.sheetFrame = CreateFrame("Frame", nil, f); f.sheetFrame:SetPoint("TOPLEFT", f.sheet, "TOPLEFT"); f.sheetFrame:SetPoint("BOTTOMRIGHT", f.sheet, "BOTTOMRIGHT")
+  local lc = (th.key == "alliance") and { 0.13, 0.15, 0.2 } or { 0.21, 0.15, 0.12 }
+  UI.Round(f.sheetFrame, 8, lc)
+  f.title = W.Text(f, 12); W.SetFont(f.title, "Fonts\\MORPHEUS.TTF", 13, ""); ink(f.title, "htitle")
+  f.title:SetPoint("TOPLEFT", 4, -5); f.title:SetPoint("RIGHT", -4, 0); f.title:SetJustifyH("CENTER")
   f.title:SetWordWrap(false)
 
   -- month view
@@ -118,7 +143,7 @@ local function build(side)
   f.month:SetPoint("TOPLEFT", 0, -6 - TITLE_H); f.month:SetPoint("RIGHT"); f.month:SetHeight(GRID_H)
   f.heads, f.cells = {}, {}
   for i = 1, 7 do
-    local h = W.Text(f.month, 9, "navMuted")
+    local h = W.Text(f.month, 9); ink(h, "navMuted")
     h:SetJustifyH("CENTER")
     f.heads[i] = h
   end
@@ -136,11 +161,14 @@ local function build(side)
     c:SetScript("OnEnter", function(self)
       if not self.list or #self.list == 0 then return end
       local th2 = T.Current()
-      self:SetBackdropColor(th2.panel2[1], th2.panel2[2], th2.panel2[3], 0.9)
+      self:SetBackdropColor(0.45, 0.28, 0.08, 0.18)
       showTip(self, self.list, #self.list == 1 and ns.L.CAL_CLICK or ns.L.CAL_CLICK_DAY)
     end)
     c:SetScript("OnLeave", function(self) self:SetBackdropColor(0, 0, 0, 0); GameTooltip:Hide() end)
     c:SetScript("OnClick", function(self)
+      -- 1.4.x: in the honour book a day turns the book to that day
+      local w = UI.Frame and UI.Frame()
+      if w and w:IsShown() and w.current == "ledger" and UI.LedgerGoTo and self.day then UI.LedgerGoTo(self.day); return end
       if not self.list or #self.list == 0 then return end
       GameTooltip:Hide()
       if #self.list == 1 then C.Open(self.list[1])
@@ -168,6 +196,8 @@ local function build(side)
     l:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip:Hide() end)
     l:SetScript("OnClick", function(self)
       GameTooltip:Hide()
+      local w = UI.Frame and UI.Frame()
+      if w and w:IsShown() and w.current == "ledger" and UI.LedgerGoTo and self.day then UI.LedgerGoTo(self.day); return end
       if self.ev then C.Open(self.ev)
       elseif self.day then V.mode, V.cur = "week", self.day; C.Refresh() end
     end)
@@ -191,8 +221,46 @@ local function build(side)
   f.next:SetScript("OnClick", function() C.Step(1) end)
   f.today:SetScript("OnClick", function() V.cur = today(); C.Refresh() end)
   f.toggle:SetScript("OnClick", function() V.mode = (V.mode == "month") and "week" or "month"; C.Refresh() end)
-  f.line:SetColorTexture(th.line[1], th.line[2], th.line[3], 1)
+  f.line:SetColorTexture(0, 0, 0, 0)   -- 1.4.x: the sheet has its own edge
   return f
+end
+
+-- the handle: a thin gold line with a small brass arrow (and "Calendar" when folded)
+local function buildHandle(side)
+  local h = CreateFrame("Button", nil, side)
+  h:SetPoint("BOTTOMLEFT", 6, 6); h:SetPoint("BOTTOMRIGHT", -6, 6); h:SetHeight(HANDLE_H - 2)
+  h.l = h:CreateTexture(nil, "ARTWORK"); h.l:SetHeight(1); h.l:SetColorTexture(0.71, 0.55, 0.24, 0.9)
+  h.r = h:CreateTexture(nil, "ARTWORK"); h.r:SetHeight(1); h.r:SetColorTexture(0.71, 0.55, 0.24, 0.9)
+  h.knob = CreateFrame("Frame", nil, h, "BackdropTemplate"); h.knob:SetSize(24, 14); h.knob:SetPoint("CENTER")
+  W.Paint(h.knob, { 0.24, 0.16, 0.11, 1 }, { 0.85, 0.70, 0.36, 1 })
+  h.arrow = h.knob:CreateFontString(nil, "OVERLAY"); W.SetFont(h.arrow, "Fonts\\FRIZQT__.TTF", 10, ""); h.arrow:SetPoint("CENTER", 0, 0)
+  h.arrow:SetTextColor(0.91, 0.78, 0.47)
+  h.text = h:CreateFontString(nil, "OVERLAY"); W.SetFont(h.text, "Fonts\\FRIZQT__.TTF", 10, ""); h.text:SetTextColor(0.66, 0.57, 0.44)
+  h.text:SetPoint("RIGHT", h.knob, "LEFT", -6, 0)
+  h:SetScript("OnClick", function() C.SetClosed(not C.IsClosed()) end)
+  h:SetScript("OnEnter", function(self) self.knob:SetBackdropColor(0.35, 0.25, 0.14, 1) end)
+  h:SetScript("OnLeave", function(self) self.knob:SetBackdropColor(0.24, 0.16, 0.11, 1) end)
+  function h:Set(closed)
+    -- WoW's Friz font has no arrow glyphs: "v" and "^" as the arrow
+    self.arrow:SetText(closed and "^" or "v")
+    self.text:SetText(closed and ns.L.CAL_FOLDED or "")
+    self.text:SetShown(closed)
+    self.l:ClearAllPoints(); self.l:SetPoint("LEFT", 0, 0)
+    self.l:SetPoint("RIGHT", closed and self.text or self.knob, "LEFT", -6, 0)
+    self.r:ClearAllPoints(); self.r:SetPoint("LEFT", self.knob, "RIGHT", 6, 0); self.r:SetPoint("RIGHT", 0, 0)
+  end
+  return h
+end
+
+-- where the menu above ends (bottom offset in the side bar)
+local function placeNav(win, offset)
+  if not win.navScroll then return end
+  if win.navOffset == offset then return end
+  win.navOffset = offset
+  win.navScroll:ClearAllPoints()
+  win.navScroll:SetPoint("TOPLEFT", 0, 0); win.navScroll:SetPoint("TOPRIGHT", 0, 0)
+  win.navScroll:SetPoint("BOTTOM", win.side, "BOTTOM", 0, offset)
+  if win.navScroll.UpdateThumb then win.navScroll:UpdateThumb() end
 end
 
 function C.Step(dir)
@@ -256,9 +324,9 @@ local function refreshMonth(f)
     c.num:SetText(dt.day)
     local inMonth = dt.month == t.month
     local isToday = dayKey(day) == tk
-    W.Color(c.num, isToday and "htitle" or (inMonth and "nav" or "navMuted"))
+    ink(c.num, isToday and "htitle" or (inMonth and "nav" or "navMuted"))
     c.num:SetAlpha(inMonth and 1 or 0.55)
-    c:SetBackdropBorderColor(th.htitle[1], th.htitle[2], th.htitle[3], isToday and 1 or 0)
+    c:SetBackdropBorderColor(0.55, 0.08, 0.04, isToday and 1 or 0)
     local list = map[dayKey(day)] or {}
     c.list = list
     local n = math.min(#list, 3)
@@ -311,7 +379,7 @@ local function refreshWeek(f)
     local lab = f.days[i]
     lab:ClearAllPoints(); lab:SetPoint("TOPLEFT", 2, -y - 2)
     lab:SetText((d2[i] or "") .. " " .. date("%d.", day))
-    W.Color(lab, dayKey(day) == tk and "htitle" or "navMuted")
+    ink(lab, dayKey(day) == tk and "htitle" or "navMuted")
     for j = 1, alloc[i] do
       li = li + 1
       local l = f.lines[li]
@@ -319,15 +387,15 @@ local function refreshWeek(f)
       l:ClearAllPoints(); l:SetPoint("TOPLEFT", 40, -y); l:SetPoint("RIGHT", f.week, "RIGHT", 0, 0)
       l.ev, l.day = nil, nil
       if #list == 0 then
-        l.bar:Hide(); l.text:SetText("–"); W.Color(l.text, "navMuted")
+        l.bar:Hide(); l.text:SetText("–"); ink(l.text, "navMuted")
       elseif j == alloc[i] and #list > alloc[i] then
-        l.bar:Hide(); l.text:SetText(L.CAL_MORE:format(#list - alloc[i] + 1)); W.Color(l.text, "htitle")
+        l.bar:Hide(); l.text:SetText(L.CAL_MORE:format(#list - alloc[i] + 1)); ink(l.text, "htitle")
         l.day = day
       else
         local e = list[j]
         local col = C.Color(e)
         l.bar:SetVertexColor(col[1], col[2], col[3], 1); l.bar:Show()
-        l.text:SetText(date("%H:%M", e.start) .. " " .. (e.name or "?")); W.Color(l.text, "nav")
+        l.text:SetText(date("%H:%M", e.start) .. " " .. (e.name or "?")); ink(l.text, "nav")
         l.ev = e
       end
       l:Show()
@@ -346,11 +414,22 @@ function C.Refresh()
   if UI.entryOf[win.current] == "settings" then blocked = true end   -- the side bar shows the settings menu
   if blocked then
     if f then f:Hide() end
+    if win.calHandle then win.calHandle:Hide() end
+    placeNav(win, 8)
     return
   end
+  win.calHandle = win.calHandle or buildHandle(win.side)
+  local closed = C.IsClosed()
+  win.calHandle:Set(closed); win.calHandle:Show()
+  if closed then
+    if f then f:Hide() end
+    placeNav(win, HANDLE_H + 8)
+    return
+  end
+  placeNav(win, HEIGHT + HANDLE_H + 8)
   if not f then f = build(win.side); win.calendar = f end
   local th = T.Current()
-  f.line:SetColorTexture(th.line[1], th.line[2], th.line[3], 1)
+  f.line:SetColorTexture(0, 0, 0, 0)   -- 1.4.x: the sheet has its own edge
   V.cur = V.cur or today()
   fitButtons(f)
   f.month:SetShown(V.mode == "month")

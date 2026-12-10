@@ -3,8 +3,7 @@
 GuildEventManager is built from a **core** and **modules**. The core brings the event framework, points, the clan/order banner, guild achievements, plaques, the guild profile and the sync over the guild addon channel. Modules add event types, point pots, achievements, tabs and their own logic.
 
 - The **PvP module** (`GuildEventManager_PvP`) ships in the same package as the core. It is the base for all PvP features and can be extended by **PvP modules** of its own.
-- The modules by psappz (PvE, Fishing, Holidays, Management, Marketplace) ship in the same package since 1.1. Fishing, Holidays, Management and Marketplace are `LoadOnDemand` and loaded only when the guild master switched them on.
-- **Every module by another author is a separate addon** with its own folder, its own repository and its own CurseForge project. Users install only what they want.
+- **Every other module is a separate addon** with its own folder, its own repository and its own CurseForge project. Users install only what they want.
 
 This guide shows how to write such a module. Two working examples are in [`examples/`](../examples):
 
@@ -420,26 +419,6 @@ Every change to `GuildEventManagerAPI` and `GuildEventManagerAPI.PvP`, newest fi
 - Ledger entries, achievement ids and message kinds of a released module are never reused with another meaning: old entries in the guild ledger stay readable.
 - Before 1.0 (0.x betas) the same rules apply as far as possible; breaking changes, if unavoidable, are listed here with a migration note.
 
-### API 8 · PvP API 4 – 1.1.2 (no interface change)
-
-- **Urgent messages:** the core sends contest scores and ends (`SCORE`, `CEND`, `CREP`, `CRES`), `ALERT`, war drums and bounty claims ahead of other queued messages. Module messages keep the normal order.
-- **`/gem debug who`:** asks with `WHOQ`; clients answer with `VER` (their versions). Older clients ignore `WHOQ`.
-- **Menu badges** (`badge = function()` of `API.AddModule`) are cached for up to 3 seconds; keep them cheap all the same. `/gem debug perf` shows each badge ("badge <id>") and each page ("page <id>").
-- **Marketplace** reads professions only through `C_TradeSkillUI` (WoW Forever has neither the classic trade skill nor the craft API).
-
-### API 8 · PvP API 4 – 1.1.1 (no interface change)
-
-- **Ids:** message and entry ids are longer now (name prefix, a mark of the whole character, time, counter, random). Treat them as opaque strings.
-- **Duplicates** of addon messages are recognised per sender: the same `_id` from two players is two messages.
-- **Bundled module switches** (`modsOn`) are taken only from the guild master, also when they would change through the module catalogue.
-
-### API 8 · PvP API 4 – 1.1.0 (no interface change)
-
-- **One package:** Fishing, Holidays, Management and Marketplace ship with the core as `LoadOnDemand` addons; the guild master switches them on (`modsOn` in the guild profile). Your own module stays a separate addon and is not affected. If your module is `LoadOnDemand` as well, handle `PLAYER_LOGIN` having passed already (`IsLoggedIn()`).
-- **Commands:** the old command names of 1.0 (`/gem probe`, `/gem status`, …) no longer answer with a hint; use `/gem debug <cmd>`. `/gem debug probe model|sound|layer` are gone (test tools). `/gem debug perf` is new.
-- **Persons:** a character in a twink rank of the guild structure is never the main of a character in a normal rank (`API.MainOf` follows this); links set by the leadership still win.
-- **Fishing recorder:** starts by itself only for the leader of a guild fishing event (`/gem debug probe fish on` for everyone else).
-
 ### API 8 · PvP API 4 – 1.0.0
 
 - **Demo mode for modules:** callbacks `DEMO_START (info)` and `DEMO_STOP`, `API.IsDemo()`. See *Demo mode* in section 3.
@@ -546,10 +525,9 @@ Why: "Mak'gora" means a duel to the death in WoW Hardcore. Our duel of honor is 
 | Module | Author | |
 |---|---|---|
 | GuildEventManager_PvP | psappz | ships with the core |
-| GuildEventManager_PvE | psappz | ships with the core: raids |
-| GuildEventManager_Fishing | psappz | in the package, switched on by the guild master: fishing contests: guild scoring at the Stranglethorn tournament, own contest, PvP teams, Anglergeddon – the example of a module built only on the public API |
-| GuildEventManager_Holidays | psappz | in the package: Winter Veil, Lunar Festival, Love is in the Air, with PvP/PvE areas |
-| GuildEventManager_Management | psappz | in the package: member files, activity, promotion suggestions, voluntary details |
-| GuildEventManager_Marketplace | psappz | in the package: every recipe of the guild's professions with materials, sources and selection (uses AtlasLoot, QuestieDB, RecipeManager, Auctionator when installed), guild stock (guild bank, bank characters) |
+| GuildEventManager_Fishing | psappz | fishing contests: guild scoring at the Stranglethorn tournament, own contest, PvP teams, Anglergeddon – the example of a module built only on the public API |
+| GuildEventManager_Holidays | psappz | Winter Veil, Lunar Festival, Love is in the Air, with PvP/PvE areas |
+| GuildEventManager_Management | psappz | member files, activity, promotion suggestions, voluntary details |
+| GuildEventManager_Marketplace | psappz | book of professions, guild stock (guild bank, bank characters) |
 
 *Your module here – open an issue.*

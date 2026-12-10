@@ -194,7 +194,6 @@ function K.Catalog(onReady)
   API.Schedule("gemMkCat", 0.01, tick)
   return nil
 end
-function K.CatalogReset() cat = nil end
 -- RecipeManager builds its data after login: build again once it is there
 if _G.RecipeManager and (type(_G.RecipeManager.Listen) == "function" or type(_G.RecipeManager.On) == "function") then
   local R = _G.RecipeManager

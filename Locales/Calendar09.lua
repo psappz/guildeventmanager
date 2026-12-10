@@ -97,3 +97,11 @@ ns.AddLocale("ptBR", {
   CAL_CLICK_DAY = "Clique para ver a semana.",
   CAL_MORE = "+%d mais",
 })
+
+-- 1.4.1: the folded calendar
+ns.AddLocale("enUS", { CAL_FOLDED = "Calendar" })
+ns.AddLocale("deDE", { CAL_FOLDED = "Kalender" })
+ns.AddLocale("frFR", { CAL_FOLDED = "Calendrier" })
+ns.AddLocale("esES", { CAL_FOLDED = "Calendario" })
+ns.AddLocale("itIT", { CAL_FOLDED = "Calendario" })
+ns.AddLocale("ptBR", { CAL_FOLDED = "Calendário" })

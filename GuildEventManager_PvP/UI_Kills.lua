@@ -51,9 +51,12 @@ local function build(p)
   local labels = { "PVPK_CARD_SOW", "PVPK_CARD_SBG", "PVPK_CARD_OW", "PVPK_CARD_BG" }
   for i = 1, 4 do
     local c = W.Box(p, 10, 56, "panel2")
-    c.label = W.Text(c, 10, "muted"); c.label:SetPoint("TOPLEFT", 10, -8); c.label:SetPoint("RIGHT", -8, 0)
+    if UI.Plate then UI.Plate(c) end   -- 1.4.x: stat cards as wooden plaques
+    c.label = W.Text(c, 10, "muted"); c.label:SetPoint("TOPLEFT", 12, -8); c.label:SetPoint("RIGHT", -10, 0)
+    W.SetFont(c.label, "Fonts\\MORPHEUS.TTF", 12, ""); c.label:SetTextColor(0.84, 0.68, 0.30); c.label:SetWordWrap(false)
     c.label:SetText(L[labels[i]])
-    c.value = W.Text(c, 20, "title"); c.value:SetPoint("BOTTOMLEFT", 10, 7)
+    c.value = W.Text(c, 20, "title"); c.value:SetPoint("BOTTOMLEFT", 12, 7)
+    W.SetFont(c.value, "Fonts\\MORPHEUS.TTF", 22, ""); c.value:SetTextColor(0.98, 0.92, 0.78); c.value:SetShadowColor(0, 0, 0, 1); c.value:SetShadowOffset(1, -1)
     c.sub = W.Text(c, 10, "muted"); c.sub:SetPoint("BOTTOMRIGHT", -10, 10); c.sub:SetJustifyH("RIGHT")
     p.cards[i] = c
   end

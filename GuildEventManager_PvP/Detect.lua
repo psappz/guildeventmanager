@@ -16,6 +16,20 @@ local lastEnemy           -- { name, level, t } enemy player seen during the fig
 local lastDeath = 0
 local lastHK = nil        -- session honorable kills at the last check
 local honorLines = {}     -- victim names from the honor chat line { name, t }
+local readAt = nil        -- 1.4.x: GetTime() of the last successful read of the kill counter
+-- 1.4.x: battleground kills are often counted only after leaving the battleground
+-- (the counter is hidden in combat). They must not become open-world kills of the
+-- zone outside (Alterac Valley -> Alterac Mountains). instKind: where we were at
+-- the last look; bgFlush: kills still to count belong to that battleground.
+local instKind, bgFlush = nil, nil
+-- 1.4.1: in dungeons and raids there are no enemy players: the health and damage
+-- paths of the enemy detection stay idle there (battlegrounds and arenas keep them)
+local pveInst = false
+local function curKind()
+  local ok, inst, k = pcall(IsInInstance)
+  if not ok or not inst then return "none" end
+  return k or "unknown"
+end
 local reminded = {}       -- debt id -> GetTime() of the last reminder
 
 -- guild members in the own group or raid, oneself included (0.9, "Shoulder to Shoulder")
@@ -27,8 +41,7 @@ function P.GuildInGroup()
   for i = 1, count do
     local unit = raid and ("raid" .. i) or (i < count and ("party" .. i) or nil)
     if unit and not (UnitIsUnit and UnitIsUnit(unit, "player")) then
-      local ok, inGuild = pcall(UnitIsInMyGuild, unit)
-      if ok and inGuild == true then n = n + 1 end
+      if U.UnitTrue(UnitIsInMyGuild, unit) then n = n + 1 end
     end
   end
   return n
@@ -37,10 +50,9 @@ end
 local secret = U.IsSecret
 
 local function unitName(unit)
-  local ok, n, second = pcall(UnitName, unit)
-  if not ok then return nil end
-  if not n or secret(n) then return nil end
-  if second and second ~= "" and not secret(second) then return n .. " " .. second end
+  local n, second = U.UnitNames(unit)
+  if not n then return nil end
+  if second and second ~= "" then return n .. " " .. second end
   return n
 end
 
@@ -211,7 +223,8 @@ function P.OnKill(name, kind, source)
     return
   end
   core.Fire("PVP_KILL", name, kind or "none", source)
-  if not P.OpenWorld() then return end
+  -- 1.4.x: only open-world kills go into the honour book (kind says where the kill was)
+  if (kind and kind ~= "none") or not P.OpenWorld() then return end
   local r = P.Rules()
   local zone = GetZoneText and GetZoneText() or ""
   local victim = name or L.PVP_UNKNOWN_NAME
@@ -376,6 +389,8 @@ end
 function P.KillCounterState() return lastHK, sessionHK() end
 
 local function checkKills()
+  local here = curKind()
+  if here ~= "none" then instKind = here end
   local hk = sessionHK()
   if not hk then
     if GetPVPSessionStats then P.hkSecretAt = date("%H:%M:%S") end
@@ -383,10 +398,17 @@ local function checkKills()
   end
   -- the game restarted its session counter (new session after a disconnect)
   if lastHK and hk < lastHK then lastHK = 0 end
+  -- 1.4.x: in a long fight (battlegrounds) the counter is often unreadable and
+  -- only counted after the fight – minutes after the honor lines came in. The
+  -- old 10-second limit threw those names away ("name unknown"). Now every
+  -- honor line since the last read of the counter belongs to these kills.
+  local since = (readAt or 0) - 2
+  while honorLines[1] and honorLines[1].t < since do table.remove(honorLines, 1) end
   if lastHK and hk > lastHK then
     for i = 1, hk - lastHK do
       local line = table.remove(honorLines, 1)
-      local name = line and (GetTime() - line.t < 10) and line.name or nil
+      local name = line and line.name or nil
+      local lineKind = line and line.kind
       local source = name and "honor line"
       -- the honor line may not be readable on this client: then the enemy we saw
       -- die (target / nameplate), then the dead enemy in the target right now
@@ -400,12 +422,21 @@ local function checkKills()
       if not name then name = takeFoe(); source = name and "last target" end
       if name then for j = #foes, 1, -1 do if foes[j].name == name then table.remove(foes, j) end end end
       diagKill(source or "none", name)
-      local _, kind = IsInInstance()
+      -- where the kill happened: the honor line knows; else a battleground just left; else here
+      local kind = (lineKind and lineKind ~= "none" and lineKind) or bgFlush or here
       if P.RecordHK then core.SafeCall("pvpStat", P.RecordHK, kind) end
       core.SafeCall("pvpKill", P.OnKill, name, kind, source)
     end
   end
+  -- counter readable and nothing new: a line that found no kill is not kept for a later one
+  if lastHK == hk then
+    local now = GetTime()
+    while honorLines[1] and now - honorLines[1].t > 5 do table.remove(honorLines, 1) end
+  end
   lastHK = hk
+  readAt = GetTime()
+  bgFlush = nil
+  if here == "none" then instKind = nil end
 end
 
 ---------------------------------------------------------------------------
@@ -415,7 +446,7 @@ local function seeUnit(unit)
   if not unit or not isEnemyPlayer(unit) then return end
   local name = unitName(unit)
   if not name then return end
-  if (UnitAffectingCombat and UnitAffectingCombat("player")) or unit == "target" then
+  if U.UnitTrue(UnitAffectingCombat, "player") or unit == "target" then
     lastEnemy = { name = name, t = GetTime() }
     noteRecent(name)
   end
@@ -448,12 +479,13 @@ f:SetScript("OnEvent", function(self, event, arg1)
   if event == "PLAYER_LOGIN" then
     for _, e in ipairs({ "PLAYER_PVP_KILLS_CHANGED", "CHAT_MSG_COMBAT_HONOR_GAIN", "PLAYER_DEAD",
       "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "PLAYER_REGEN_ENABLED",
-      "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
+      "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD" }) do
       pcall(self.RegisterEvent, self, e)
     end
     -- all units: player (who hits us), target and nameplates (a debtor dying near us)
     pcall(self.RegisterEvent, self, "UNIT_HEALTH")
     lastHK = sessionHK()
+    if lastHK then readAt = GetTime() end
     -- safety net: look at the kill counter every 20 s (missed events, reconnects)
     if C_Timer and C_Timer.NewTicker then
       C_Timer.NewTicker(20, function()
@@ -470,8 +502,17 @@ f:SetScript("OnEvent", function(self, event, arg1)
       core.db.pvpDiag.honorLineAt = date("%Y-%m-%d %H:%M:%S")
     end
     local name = victimFromHonorLine(arg1)
-    if name then honorLines[#honorLines + 1] = { name = name, t = GetTime() } end
+    if name then honorLines[#honorLines + 1] = { name = name, t = GetTime(), kind = curKind() } end
     core.Schedule("gemPvpHK", 0.3, checkKills)
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    -- left a battleground or arena: kills not yet counted belong to it
+    local here = curKind()
+    if here == "none" and (instKind == "pvp" or instKind == "arena") then
+      bgFlush = instKind
+      core.SafeCall("pvpHK", checkKills)
+    end
+    if here ~= "none" then instKind = here end
+    pveInst = (here == "party" or here == "raid" or here == "scenario")
   elseif event == "PLAYER_REGEN_ENABLED" then
     P.lastCombat = GetTime()
     -- the kill counter may have been unreadable during the fight
@@ -494,6 +535,8 @@ f:SetScript("OnEvent", function(self, event, arg1)
   elseif event == "NAME_PLATE_UNIT_ADDED" then
     core.SafeCall("pvpSee", seeUnit, arg1)
     core.SafeCall("pvpAlive", noteAlive, arg1)
+  elseif event == "UNIT_HEALTH" and pveInst then
+    return
   elseif event == "UNIT_HEALTH" and (arg1 == "target" or (type(arg1) == "string" and arg1:sub(1, 9) == "nameplate")) then
     -- 1.0.1: everything below is about enemy players – creatures leave here
     -- (before: two protected calls and a list of all debts per health tick)
@@ -503,21 +546,27 @@ f:SetScript("OnEvent", function(self, event, arg1)
     core.SafeCall("pvpAlive", noteAlive, arg1)
     core.SafeCall("pvpDeadSeen", noteDead, arg1)
     -- a debtor dies in our target or near us (nameplate) while we fight: revenge taken
-    local fighting = (UnitAffectingCombat and UnitAffectingCombat("player")) or (GetTime() - (P.lastCombat or 0) < 10)
+    local fighting = U.UnitTrue(UnitAffectingCombat, "player") or (GetTime() - (P.lastCombat or 0) < 10)
     if fighting and P.HasOpenDebt() then
       local name = deadEnemyName(arg1)
-      local how = arg1 == "target" and "target" or "near"
-      -- wait 2 seconds: a hunter playing dead gets up again (then he is off the list)
-      local function redeem()
-        for _, d in ipairs(deadSeen) do
-          if d.name == name then
-            if not d.suspect then core.SafeCall("pvpDebtNear", P.RedeemDebt, name, how) end
-            return
+      -- wait 2 seconds: a hunter playing dead gets up again (then he is off the list).
+      -- 1.4.1: one pending check per death record, with a fixed callback (no closure or
+      -- timer per health tick); every victim keeps his own record and check
+      local d
+      if name then for _, x in ipairs(deadSeen) do if x.name == name then d = x; break end end end
+      if d and not d.redeemPending then
+        d.how = arg1 == "target" and "target" or "near"
+        d.redeemFn = d.redeemFn or function()
+          d.redeemPending = nil
+          for _, x in ipairs(deadSeen) do
+            if x == d then
+              if not d.suspect then core.SafeCall("pvpDebtNear", P.RedeemDebt, d.name, d.how) end
+              return
+            end
           end
         end
-      end
-      if name then
-        if C_Timer and C_Timer.After then C_Timer.After(2, redeem) else redeem() end
+        d.redeemPending = true
+        if C_Timer and C_Timer.After then C_Timer.After(2, d.redeemFn) else d.redeemFn() end
       end
     end
     core.Perf.Stop("pvp unit_health", t0)
@@ -761,7 +810,7 @@ P.CHAT_TAG = "[GEM]"
 local chatQueue = {}
 
 local function inCombat()
-  return (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) or false
+  return U.InCombat()
 end
 
 local function flushGuildChat()

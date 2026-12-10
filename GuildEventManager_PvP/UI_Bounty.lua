@@ -36,6 +36,7 @@ local function buildDetail()
   d:SetScript("OnDragStart", d.StartMoving); d:SetScript("OnDragStop", d.StopMovingOrSizing)
   _G.GuildEventManagerBountyDetail = d
   tinsert(UISpecialFrames, "GuildEventManagerBountyDetail")
+  if UI.Board then UI.Board(d) end   -- 1.4.x: the large poster hangs on the board too
   d.poster = P.NewPoster(d)
   d.poster:SetPoint("TOPLEFT", 12, -13)
   local side = CreateFrame("Frame", nil, d)
@@ -345,8 +346,10 @@ local function build(p)
   -- carousel
   local car = W.Box(p, 10, 330, "panel2")
   car:SetPoint("TOPLEFT", 0, 0); car:SetPoint("RIGHT", right, "LEFT", -12, 0)
+  if UI.Board then UI.Board(car) end   -- 1.4.x: the posters hang on the guild's wooden board
   p.car = car
   p.carHead = W.Text(car, 12, "title"); p.carHead:SetPoint("TOPLEFT", 10, -8); p.carHead:SetText(L.WNT_TAB_POSTERS)
+  W.SetFont(p.carHead, "Fonts\\MORPHEUS.TTF", 15, ""); p.carHead:SetTextColor(0.94, 0.80, 0.42)
   p.auto = W.Check(car, L.WNT_AUTO, function(_, on) state.auto = on end); p.auto:SetPoint("BOTTOMLEFT", 10, 8)
   p.postBtn = W.Button(car, L.PVP_BNT_TITLE, true, 22); p.postBtn:SetPoint("TOPRIGHT", -8, -4); p.postBtn:SetWidth(108)
   p.postBtn:SetScript("OnClick", function() P.OpenBountyCreate() end)
@@ -378,6 +381,13 @@ local function build(p)
     h:SetSize(300, 450)
     h.poster = P.NewPoster(h)
     h.poster:SetPoint("TOPLEFT")
+    if UI.Nail then   -- nailed to the board; a soft shadow behind the sheet
+      h.shadow = h:CreateTexture(nil, "BACKGROUND", nil, -8)
+      h.shadow:SetTexture("Interface\\AddOns\\GuildEventManager_PvP\\Media\\Wanted\\poster_horde"); h.shadow:SetTexCoord(0, 1, 0, 0.75)
+      h.shadow:SetVertexColor(0, 0, 0, 0.55)
+      h.shadow:SetPoint("TOPLEFT", h.poster, "TOPLEFT", 8, -10); h.shadow:SetPoint("BOTTOMRIGHT", h.poster, "BOTTOMRIGHT", 8, -10)
+      h.nail = UI.Nail(h.poster, 22); h.nail:SetPoint("TOP", h.poster, "TOP", 0, -14)
+    end
     h:SetScript("OnClick", function(self)
       if not self.t then return end
       if math.abs(self.t) < 0.5 then
@@ -458,6 +468,7 @@ local function build(p)
   p.caption = W.Text(car, 11, "text"); p.caption:SetPoint("BOTTOM", car, "BOTTOM", 0, 8); p.caption:SetWordWrap(false)
   p.empty = W.Text(car, 11, "muted"); p.empty:SetPoint("CENTER", 0, -10); p.empty:SetWidth(360); p.empty:SetSpacing(2)
   p.empty:SetText(L.PVP_BNT_OPEN_NONE)
+  if UI.EmptyNote then UI.EmptyNote(p.empty, car, -110, 320); p.empty:SetText(L.PVP_BNT_OPEN_NONE) end
   -- auto rotation
   local acc = 0
   car:SetScript("OnUpdate", function(_, dt)
@@ -485,11 +496,12 @@ local function build(p)
   end)
 
   -- right column: week, public enemies, chest
-  p.week = W.Box(right, 270, 128, "panel2"); p.week:SetPoint("TOPLEFT")
+  p.week = UI.Paper(W.Box(right, 270, 128, "panel2")); p.week:SetPoint("TOPLEFT")
   p.weekHead = W.Text(p.week, 12, "title"); p.weekHead:SetPoint("TOPLEFT", 10, -8); p.weekHead:SetText(L.WNT_WEEK)
   p.weekNums = {}
   for n = 1, 3 do
     local box = W.Box(p.week, 78, 40, "panel")
+    if UI.Plate then UI.Plate(box, false) end
     box:SetPoint("TOPLEFT", 10 + (n - 1) * 84, -28)
     box.v = W.Text(box, 16, "hot"); box.v:SetPoint("TOP", 0, -4)
     box.l = W.Text(box, 9, "muted"); box.l:SetPoint("BOTTOM", 0, 4)
@@ -498,7 +510,7 @@ local function build(p)
   p.weekText = W.Text(p.week, 10, "text"); p.weekText:SetPoint("TOPLEFT", 10, -74); p.weekText:SetPoint("RIGHT", -10, 0)
   p.weekText:SetSpacing(2); p.weekText:SetJustifyH("LEFT")
 
-  p.foe = W.Box(right, 270, 132, "panel2"); p.foe:SetPoint("TOPLEFT", p.week, "BOTTOMLEFT", 0, -10)
+  p.foe = UI.Paper(W.Box(right, 270, 132, "panel2")); p.foe:SetPoint("TOPLEFT", p.week, "BOTTOMLEFT", 0, -10)
   p.foeHead = W.Text(p.foe, 12, "title"); p.foeHead:SetPoint("TOPLEFT", 10, -8); p.foeHead:SetText(L.WNT_FOE)
   p.foeText = W.Text(p.foe, 10, "text"); p.foeText:SetPoint("TOPLEFT", 10, -28); p.foeText:SetPoint("RIGHT", -10, 0)
   p.foeText:SetSpacing(2); p.foeText:SetJustifyH("LEFT")
@@ -506,7 +518,7 @@ local function build(p)
   p.chest = W.Text(p.foe, 9, "muted"); p.chest:SetPoint("BOTTOMLEFT", 10, 8); p.chest:SetPoint("RIGHT", -10, 0)
 
   -- table
-  local tbl = W.Box(p, 10, 10, "panel2")
+  local tbl = UI.Paper(W.Box(p, 10, 10, "panel2"))
   tbl:SetPoint("TOPLEFT", car, "BOTTOMLEFT", 0, -12); tbl:SetPoint("BOTTOMRIGHT", 0, 0)
   p.tbl = tbl
   p.heads = {}

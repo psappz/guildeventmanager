@@ -119,6 +119,7 @@ local function build(p)
   p.scroll:SetPoint("TOPLEFT", 0, -64); p.scroll:SetPoint("BOTTOMRIGHT", 0, 26)
   p.rows = W.Pool(p.scroll.content, function(parent)
     local r = W.Box(parent, 10, 50, "panel2")
+    W.Paint(r, { 1, 0.97, 0.88, 0.14 }, { 0.36, 0.24, 0.12, 0.55 })   -- 1.4.x: a ruled frame on the statute sheet
     r.name = W.Text(r, 12, "title"); r.name:SetPoint("TOPLEFT", 10, -8)
     r.state = W.Text(r, 10, "text"); r.state:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -4)
     r.info = W.Button(r, L.MOD_INFO, false, 20); r.info:SetWidth(70); r.info:SetPoint("RIGHT", -8, 0)

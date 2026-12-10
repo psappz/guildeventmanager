@@ -13,12 +13,6 @@ local function wowOptions()
   return o
 end
 
-local function tagsOf(wow)
-  local t = {}
-  for _, f in ipairs(S.FuncsOfRank(wow)) do t[#t + 1] = S.Tag(f) end
-  return table.concat(t, " ")
-end
-
 local function build(p)
   local th = T.Current()
   -- left: ranks in the addon
@@ -283,7 +277,7 @@ local function refresh(p)
     local rn = {}
     for _, w in ipairs(f.ranks or {}) do rn[#rn + 1] = G.rankNames[w] or tostring(w) end
     b.ranks:SetText(table.concat(rn, ", "))
-    if p.fsel == f.id then b:SetBackdropColor(th.panel2[1], th.panel2[2], th.panel2[3], 1); b:SetBackdropBorderColor(th.title[1], th.title[2], th.title[3], 1)
+    if p.fsel == f.id then b:SetBackdropColor(0.85, 0.62, 0.25, 0.35); b:SetBackdropBorderColor(th.title[1], th.title[2], th.title[3], 1)
     else b:SetBackdropColor(0, 0, 0, 0); b:SetBackdropBorderColor(0, 0, 0, 0) end
     yy = yy + 21
   end

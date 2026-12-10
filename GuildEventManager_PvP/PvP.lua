@@ -196,20 +196,6 @@ GuildEventManagerAPI.RegisterModule({
 ---------------------------------------------------------------------------
 -- Helpers
 ---------------------------------------------------------------------------
-local HORDE = { Orc = 1, Scourge = 1, Undead = 1, Tauren = 1, Troll = 1, BloodElf = 1, Goblin = 1, Nightborne = 1,
-  HighmountainTauren = 1, MagharOrc = 1, ZandalariTroll = 1, Vulpera = 1 }
-local ALLIANCE = { Human = 1, Dwarf = 1, NightElf = 1, Gnome = 1, Draenei = 1, Worgen = 1, VoidElf = 1,
-  LightforgedDraenei = 1, DarkIronDwarf = 1, KulTiran = 1, Mechagnome = 1 }
-
--- Faction of a player GUID from its race ("horde", "alliance" or nil)
-function P.FactionOf(guid)
-  if not guid or not GetPlayerInfoByGUID then return nil end
-  local ok, _, _, _, race = pcall(GetPlayerInfoByGUID, guid)
-  if not ok or not race then return nil end
-  if HORDE[race] then return "horde" end
-  if ALLIANCE[race] then return "alliance" end
-  return nil
-end
 
 function P.OpenWorld()
   local inInstance = IsInInstance and IsInInstance()

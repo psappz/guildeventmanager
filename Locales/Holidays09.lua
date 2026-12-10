@@ -8,7 +8,6 @@ ns.AddLocale("enUS", {
   AREA_UNLOCK = "Unlocked for the guild:",
   AREA_ON = "unlocked",
   AREA_OFF = "locked",
-  AREA_LOCKED_HINT = "Locked by the guild master (Settings > Modules).",
 })
 ns.AddLocale("deDE", {
   TYPE_CLOSED = "Diese Event-Art ist gerade nicht verfügbar (Bereich gesperrt oder Feiertag läuft nicht).",
@@ -18,7 +17,6 @@ ns.AddLocale("deDE", {
   AREA_UNLOCK = "Für die Gilde freigeschaltet:",
   AREA_ON = "freigeschaltet",
   AREA_OFF = "gesperrt",
-  AREA_LOCKED_HINT = "Vom Gildenmeister gesperrt (Einstellungen > Module).",
 })
 ns.AddLocale("frFR", {
   TYPE_CLOSED = "Ce type d'évènement n'est pas disponible pour l'instant (domaine verrouillé ou fête pas en cours).",
@@ -28,7 +26,6 @@ ns.AddLocale("frFR", {
   AREA_UNLOCK = "Déverrouillé pour la guilde :",
   AREA_ON = "déverrouillé",
   AREA_OFF = "verrouillé",
-  AREA_LOCKED_HINT = "Verrouillé par le maître de guilde (Paramètres > Modules).",
 })
 ns.AddLocale("esES", {
   TYPE_CLOSED = "Este tipo de evento no está disponible ahora (área bloqueada o la festividad no está en curso).",
@@ -38,7 +35,6 @@ ns.AddLocale("esES", {
   AREA_UNLOCK = "Desbloqueado para la hermandad:",
   AREA_ON = "desbloqueado",
   AREA_OFF = "bloqueado",
-  AREA_LOCKED_HINT = "Bloqueado por el maestro de hermandad (Ajustes > Módulos).",
 })
 ns.AddLocale("itIT", {
   TYPE_CLOSED = "Questo tipo di evento ora non è disponibile (area bloccata o festività non in corso).",
@@ -48,7 +44,6 @@ ns.AddLocale("itIT", {
   AREA_UNLOCK = "Sbloccato per la gilda:",
   AREA_ON = "sbloccato",
   AREA_OFF = "bloccato",
-  AREA_LOCKED_HINT = "Bloccato dal maestro di gilda (Impostazioni > Moduli).",
 })
 ns.AddLocale("ptBR", {
   TYPE_CLOSED = "Este tipo de evento não está disponível agora (área bloqueada ou feriado fora do período).",
@@ -58,5 +53,4 @@ ns.AddLocale("ptBR", {
   AREA_UNLOCK = "Desbloqueado para a guilda:",
   AREA_ON = "desbloqueado",
   AREA_OFF = "bloqueado",
-  AREA_LOCKED_HINT = "Bloqueado pelo mestre da guilda (Configurações > Módulos).",
 })

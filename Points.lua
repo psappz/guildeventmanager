@@ -101,6 +101,7 @@ function Pts.Add(who, pot, amt, why, ev, note, extra)
     ev = ev, note = note, ts = U.Now(), by = G.MyKey() }
   for k, v in pairs(extra or {}) do if e[k] == nil then e[k] = v end end
   ledger()[e.id] = e
+  Pts.ver = (Pts.ver or 0) + 1
   ns.Fire("POINTS_ADDED", e)
   Pts.queue = Pts.queue or {}
   Pts.queue[#Pts.queue + 1] = e
@@ -194,7 +195,48 @@ function Pts.Revert(id)
   local e = ledger()[id]
   if not e or e.reverted then return end
   local r = Pts.Add(e.who, e.pot, -e.amt, "revert", e.ev, id)
-  if r then e.reverted = r.id end
+  if r then e.reverted = r.id; Pts.ver = (Pts.ver or 0) + 1 end   -- caches see the strike
+end
+
+-- 1.4.x: complete deletion (an entry booked by mistake, e.g. battleground kills
+-- counted as open world). The points are taken back as with a strike, and a
+-- marker entry (0 GP, why = "purge") hides the entry, its strike and the marker
+-- itself everywhere the story is told. Striking (Revert) keeps the line visible.
+function Pts.Purge(id)
+  if not G.IsManager() then U.Print(ns.L.NO_RIGHTS); return nil end
+  local l = ledger()
+  local e = l[id]
+  if not e or e.purged or e.why == "purge" then return end
+  if not e.reverted and (e.amt or 0) ~= 0 then Pts.Revert(id) end
+  local m = { id = U.NewId(), who = e.who, pot = e.pot or "event", amt = 0, why = "purge", ev = e.ev, note = id, ts = U.Now(), by = G.MyKey() }
+  l[m.id] = m
+  e.purged = m.id
+  Pts.ver = (Pts.ver or 0) + 1
+  Pts.queue = Pts.queue or {}
+  Pts.queue[#Pts.queue + 1] = m
+  ns.Schedule("gemLedgerFlush", 0.5, Pts.Flush)
+  if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+  return m
+end
+
+-- ids of entries deleted completely (cached until the ledger changes)
+local purgedCache, purgedVer
+function Pts.PurgedSet()
+  local v = (Pts.ver or 0)
+  if purgedCache and purgedVer == v then return purgedCache end
+  local set = {}
+  for _, e in pairs(ledger()) do if e.why == "purge" and e.note then set[e.note] = true end end
+  purgedCache, purgedVer = set, v
+  return set
+end
+-- not shown in the honour book, the overview, the honour roll and the account:
+-- the purge marker, the deleted entry and the strike that belongs to it
+function Pts.IsPurged(e)
+  if not e then return false end
+  if e.why == "purge" then return true end
+  local set = Pts.PurgedSet()
+  if set[e.id] then return true end
+  return e.why == "revert" and e.note and set[e.note] or false
 end
 
 C.On("LEDG", function(data, from)
@@ -213,10 +255,12 @@ C.On("LEDG", function(data, from)
       l[e.id] = e
       ns.Fire("POINTS_ADDED", e)
       if e.why == "revert" and e.note and l[e.note] then l[e.note].reverted = e.id end
+      if e.why == "purge" and e.note and l[e.note] then l[e.note].purged = e.id end
       changed = true
     end
   end
   if changed then
+    Pts.ver = (Pts.ver or 0) + 1
     ns.Achievements.Check()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
   end
@@ -225,12 +269,25 @@ end)
 ---------------------------------------------------------------------------
 -- Reading
 ---------------------------------------------------------------------------
+-- 1.4.1: the ledger sorted newest first is kept until it changes (Pts.ver, or
+-- another guild's ledger); each call filters it into a new table of its own, so
+-- callers (and API.GetEntries) may change the result as before
+local sorted, sortedVer, sortedLed
+function Pts.LedgerRef() return ledger() end
 function Pts.Entries(filter)
+  local led = ledger()
+  if not sorted or sortedVer ~= Pts.ver or sortedLed ~= led then
+    local all = {}
+    for _, e in pairs(led) do all[#all + 1] = e end
+    table.sort(all, function(a, b) return (a.ts or 0) > (b.ts or 0) end)
+    sorted, sortedVer, sortedLed = all, Pts.ver, led
+    ns.Perf.Count("ledger sort")
+  end
   local out = {}
-  for _, e in pairs(ledger()) do
+  for i = 1, #sorted do
+    local e = sorted[i]
     if not filter or filter(e) then out[#out + 1] = e end
   end
-  table.sort(out, function(a, b) return (a.ts or 0) > (b.ts or 0) end)
   return out
 end
 
@@ -238,13 +295,28 @@ end
 -- himself and later by a member who saw it in the roster before the ledger
 -- had come in). Only the earliest counts (achievements already did so); the
 -- honour book shows only that one. true = a later copy.
+-- 1.4.1: the earliest valid level-60 entry per member is indexed once per ledger
+-- change (before: a full ledger scan for every level-60 entry checked)
+local dingFirst, dingVer, dingLed
+local function earlier(x, e)
+  return (x.ts or 0) < (e.ts or 0) or ((x.ts or 0) == (e.ts or 0) and tostring(x.id) < tostring(e.id))
+end
 function Pts.IsLaterDing(e)
   if e.why ~= "ding60" or not e.who then return false end
-  for _, x in pairs(ledger()) do
-    if x ~= e and x.why == "ding60" and x.who == e.who and not x.reverted
-      and ((x.ts or 0) < (e.ts or 0) or ((x.ts or 0) == (e.ts or 0) and tostring(x.id) < tostring(e.id))) then return true end
+  local led = ledger()
+  if not dingFirst or dingVer ~= Pts.ver or dingLed ~= led then
+    dingFirst = {}
+    for _, x in pairs(led) do
+      if x.why == "ding60" and x.who and not x.reverted then
+        local f = dingFirst[x.who]
+        if not f or earlier(x, f) then dingFirst[x.who] = x end
+      end
+    end
+    dingVer, dingLed = Pts.ver, led
   end
-  return false
+  local f = dingFirst[e.who]
+  -- a later copy: an earlier valid entry of the same member exists (a struck one does not count)
+  return f ~= nil and f ~= e and earlier(f, e)
 end
 
 -- 1.3.2: a marker (0 GP: level 60, character at 60, first death, guild bank

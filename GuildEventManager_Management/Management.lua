@@ -183,12 +183,6 @@ end)
 ---------------------------------------------------------------------------
 -- Activity of the last four weeks (per person)
 ---------------------------------------------------------------------------
-local function charsOf(p)
-  local set = { [p] = true }
-  local x = API.Person(p)
-  for _, c in ipairs(x and x.chars or {}) do set[c] = true end
-  return set
-end
 
 -- { key, name, rank, rankIndex, events, raids, gp, off, online, file, self } per person
 function M.Activity()

@@ -111,11 +111,6 @@ function GW.ItemCount(id)
   return num(call(GetItemCount, id)) or 0
 end
 
-local function itemId(link)
-  local s = str(link)
-  return s and tonumber(s:match("item:(%d+)")) or nil
-end
-
 -- same thing twice within a few seconds (loot window opened twice, a yell
 -- heard from two NPCs …) counts once
 local function dupe(key, secs)

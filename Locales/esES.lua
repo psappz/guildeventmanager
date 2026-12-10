@@ -107,7 +107,6 @@ ns.AddLocale("esES", {
   BANNER_LEVEL = "%s nivel %d · %s",
   BANNER_NEXT = "Faltan %d puntos para %s",
   BANNER_MAX = "Nivel máximo alcanzado.",
-  BANNER_HOW = "PH JcJ y de evento de la hermandad en las últimas 4 semanas",
   TIER_1 = "Tela",
   TIER_2 = "Emblema",
   TIER_3 = "Trofeos",

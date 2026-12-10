@@ -43,7 +43,7 @@ end
 
 -- Storage key of this character: "Name Second@EU"
 function U.CharKey()
-  local n, second = UnitName("player")
+  local n, second = U.UnitNames("player")
   local name = (n or "?") .. ((second and second ~= "") and (" " .. second) or "")
   local sc = U.Scope()
   return sc and (name .. "@" .. sc) or name
@@ -64,6 +64,20 @@ end
 function U.UnitTrue(fn, ...)
   local v = U.UnitVal(fn, ...)
   return v == true or (v ~= nil and v ~= false and type(v) ~= "boolean" and true) or false
+end
+-- 1.4.1: both names of a unit (Forever: first and last name; elsewhere name and
+-- realm), each checked for secret before it is compared or joined (LBYL: UnitName
+-- does not raise for a unit token, it may only return hidden values)
+function U.UnitNames(unit)
+  if type(unit) ~= "string" or not UnitName then return nil end
+  local n, second = UnitName(unit)
+  if n == nil or isSecret(n) or type(n) ~= "string" then return nil end
+  if second ~= nil and (isSecret(second) or type(second) ~= "string") then second = nil end
+  return n, second
+end
+-- 1.4.1: the player in combat, as a readable boolean
+function U.InCombat()
+  return (InCombatLockdown and InCombatLockdown()) or U.UnitTrue(UnitAffectingCombat, "player")
 end
 
 function U.IsAddOnLoaded(name)

@@ -64,7 +64,7 @@ end
 
 API.AddModule(MOD, {
   label = function() return L.MK_MOD end,
-  icon = "Interface\\Icons\\INV_Misc_Coin_02",
+  icon = "Interface\\Icons\\INV_Misc_Bag_10",
   category = "module",
   order = 21,
   tabs = {

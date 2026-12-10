@@ -102,13 +102,271 @@ end
 ---------------------------------------------------------------------------
 -- Window
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- 1.4.x look: wood header with a gold inlay, leather sidebar with a seam,
+-- group headings between ornament lines, the active entry with a gold edge,
+-- round brass-rimmed buttons, a dark footer with a gold line.
+---------------------------------------------------------------------------
+local GOLD, GOLD_D = { 0.84, 0.68, 0.30 }, { 0.48, 0.35, 0.12 }
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local function grad(tex, dir, a, b)
+  if CreateColor and tex.SetGradient then tex:SetGradient(dir, CreateColor(a[1], a[2], a[3], a[4] or 1), CreateColor(b[1], b[2], b[3], b[4] or 1))
+  else tex:SetColorTexture(a[1], a[2], a[3], a[4] or 1) end
+end
+UI.Grad = grad
+-- a gold line with a diamond in the middle (header bottom, dividers)
+function UI.GoldInlay(parent, h)
+  local l = parent:CreateTexture(nil, "OVERLAY"); l:SetColorTexture(1, 1, 1, 1); l:SetHeight(h or 3)
+  grad(l, "VERTICAL", GOLD_D, GOLD)
+  local d = parent:CreateTexture(nil, "OVERLAY", nil, 2); d:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1); d:SetSize(10, 10)
+  d:SetPoint("CENTER", l, "CENTER", 0, 0); if d.SetRotation then d:SetRotation(math.rad(45)) end
+  local o = parent:CreateTexture(nil, "OVERLAY", nil, 1); o:SetColorTexture(0.12, 0.07, 0.05, 1); o:SetSize(14, 14)
+  o:SetPoint("CENTER", d, "CENTER"); if o.SetRotation then o:SetRotation(math.rad(45)) end
+  return l
+end
+-- 1.4.x: own tiling textures (Media: wood, woodplain, leather – grey, tinted per faction)
+local MEDIA = "Interface\\AddOns\\GuildEventManager\\Media\\"
+local TINT = {
+  horde = { stone = { 0.62, 0.55, 0.50 }, header = { 0.66, 0.40, 0.30 }, side = { 0.66, 0.50, 0.40 }, plaque = { 0.46, 0.33, 0.25 }, board = { 0.86, 0.64, 0.46 }, foot = { 0.34, 0.24, 0.19 } },
+  alliance = { stone = { 0.52, 0.55, 0.62 }, header = { 0.36, 0.44, 0.66 }, side = { 0.30, 0.34, 0.46 }, plaque = { 0.40, 0.33, 0.27 }, board = { 0.86, 0.64, 0.46 }, foot = { 0.22, 0.24, 0.32 } },
+}
+-- tiling: the region of `tex` is covered with 256 px tiles of the file (the
+-- last row and column cropped). Done with pieces, as REPEAT did not take on
+-- every surface (1.4.x: the sidebar and the notice board stayed plain).
+local retile
+local function later(tex)
+  -- (1.4.x) the size of a frame placed only by anchors is known once it is shown: try again shortly.
+  -- One pending retry per texture with a fixed callback (WoW Forever allows 500 timers per addon).
+  if tex.retryPending or not (C_Timer and C_Timer.After) then return end
+  tex.tries = (tex.tries or 0) + 1
+  if tex.tries > 20 then return end
+  tex.retryFn = tex.retryFn or function() tex.retryPending = nil; retile(tex) end
+  tex.retryPending = true
+  C_Timer.After(0.25, tex.retryFn)
+end
+retile = function(tex)
+  local w, h = tex:GetWidth() or 0, tex:GetHeight() or 0
+  local parent = tex.tileParent
+  if not parent then return end
+  if w <= 1 or h <= 1 then later(tex); return end
+  tex.tries = 0
+  local layer, sub = tex:GetDrawLayer()
+  tex.pieces = tex.pieces or {}
+  local n = 0
+  local y = 0
+  while y < h do
+    local x = 0
+    local ph = math.min(256, h - y)
+    while x < w do
+      local pw = math.min(256, w - x)
+      n = n + 1
+      local p = tex.pieces[n]
+      if not p then p = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0); tex.pieces[n] = p end
+      p:SetTexture(tex.file)
+      p:SetVertexColor(tex.tint[1], tex.tint[2], tex.tint[3], 1)
+      p:ClearAllPoints(); p:SetPoint("TOPLEFT", tex, "TOPLEFT", x, -y); p:SetSize(pw, ph)
+      p:SetTexCoord(0, pw / 256, 0, ph / 256)
+      p:Show()
+      x = x + 256
+    end
+    y = y + 256
+  end
+  for i = n + 1, #tex.pieces do tex.pieces[i]:Hide() end
+end
+function UI.Material(tex, file, kind)
+  tex.file = MEDIA .. file
+  tex.tint = (TINT[T.Current().key] or TINT.horde)[kind] or { 0.5, 0.4, 0.3 }
+  tex:SetColorTexture(0, 0, 0, 0)          -- only marks the region
+  local parent = tex.GetParent and tex:GetParent()
+  if not parent then return end
+  tex.tileParent = parent
+  parent.tiles = parent.tiles or {}
+  table.insert(parent.tiles, tex)
+  if not parent.tileHooked and parent.HookScript then
+    parent.tileHooked = true
+    -- 1.4.x: tile now and once more a moment later – right after a size change or a
+    -- show the region may still report an old (small) size, which left only one
+    -- small piece (the Horde notice board went plain after loading)
+    -- At most one pending pass per delay and frame (fixed callbacks, no new timer per event).
+    local function pass(self) for _, x in ipairs(self.tiles) do retile(x) end end
+    parent.tileSoon = function() parent.tileSoonPending = nil; pass(parent) end
+    parent.tileLate = function() parent.tileLatePending = nil; pass(parent) end
+    local function all(self)
+      pass(self)
+      if not (C_Timer and C_Timer.After) then return end
+      if not self.tileSoonPending then self.tileSoonPending = true; C_Timer.After(0.1, self.tileSoon) end
+      if not self.tileLatePending then self.tileLatePending = true; C_Timer.After(1, self.tileLate) end
+    end
+    parent:HookScript("OnSizeChanged", all)
+    parent:HookScript("OnShow", all)
+  end
+  retile(tex)
+end
+
+-- 1.4.x: a box of parchment (light backdrop: texts on it turn to ink by themselves)
+function UI.Paper(f, r)
+  W.Paint(f, { 0.86, 0.79, 0.63, 1 }, { 0, 0, 0, 0 })
+  local t = f:CreateTexture(nil, "BACKGROUND", nil, 1); t:SetAllPoints(); UI.SetPaper(t)
+  local l = f:CreateTexture(nil, "BACKGROUND", nil, 2); l:SetAllPoints(); l:SetColorTexture(1, 0.97, 0.88, 0.18)
+  -- darker, slightly burnt edges give the sheet depth (1.4.x: it looked flat)
+  local E = { 0.36, 0.22, 0.08 }
+  for _, s in ipairs({ { "TOP", "HORIZONTAL" }, { "BOTTOM", "HORIZONTAL" }, { "LEFT", "VERTICAL" }, { "RIGHT", "VERTICAL" } }) do
+    local e = f:CreateTexture(nil, "BACKGROUND", nil, 3); e:SetColorTexture(1, 1, 1, 1)
+    if s[2] == "HORIZONTAL" then
+      e:SetHeight(26); e:SetPoint(s[1] .. "LEFT"); e:SetPoint(s[1] .. "RIGHT")
+      if s[1] == "TOP" then grad(e, "VERTICAL", { E[1], E[2], E[3], 0 }, { E[1], E[2], E[3], 0.32 }) else grad(e, "VERTICAL", { E[1], E[2], E[3], 0.32 }, { E[1], E[2], E[3], 0 }) end
+    else
+      e:SetWidth(26); e:SetPoint("TOP" .. s[1]); e:SetPoint("BOTTOM" .. s[1])
+      if s[1] == "LEFT" then grad(e, "HORIZONTAL", { E[1], E[2], E[3], 0.32 }, { E[1], E[2], E[3], 0 }) else grad(e, "HORIZONTAL", { E[1], E[2], E[3], 0 }, { E[1], E[2], E[3], 0.32 }) end
+    end
+  end
+  UI.Round(f, r or 9, T.Current().panel)
+  return f
+end
+
+-- 1.4.x: a notice board of wooden planks (texts on it stay light)
+function UI.Board(f, r)
+  W.Paint(f, { 0.30, 0.21, 0.15, 1 }, { 0.14, 0.09, 0.06, 1 })
+  f.wood = f:CreateTexture(nil, "BACKGROUND", nil, 0); f.wood:SetPoint("TOPLEFT", 1, -1); f.wood:SetPoint("BOTTOMRIGHT", -1, 1)
+  UI.Material(f.wood, "planks", "board")
+  f.shade = f:CreateTexture(nil, "BACKGROUND", nil, 1); f.shade:SetPoint("TOPLEFT", 1, -1); f.shade:SetPoint("BOTTOMRIGHT", -1, 1)
+  f.shade:SetColorTexture(1, 1, 1, 1); grad(f.shade, "VERTICAL", { 0, 0, 0, 0.25 }, { 1, 0.9, 0.7, 0.05 })
+  UI.Round(f, r or 9, T.Current().panel, { 0.14, 0.09, 0.06 })
+  return f
+end
+
+-- 1.4.x: turns a small box into a plaque of dark wood with brass rivets (stat cards);
+-- texts on it stay light. rivets = false leaves the rivets off (very small boxes)
+function UI.Plate(f, rivets)
+  W.Paint(f, { 0.20, 0.14, 0.11, 1 }, { 0.42, 0.32, 0.21, 1 })
+  f.wood = f:CreateTexture(nil, "BACKGROUND", nil, 0); f.wood:SetPoint("TOPLEFT", 1, -1); f.wood:SetPoint("BOTTOMRIGHT", -1, 1); UI.Material(f.wood, "woodplain", "plaque")
+  f.sheen = f:CreateTexture(nil, "BACKGROUND", nil, 1); f.sheen:SetPoint("TOPLEFT", 1, -1); f.sheen:SetPoint("BOTTOMRIGHT", -1, 1); f.sheen:SetColorTexture(1, 1, 1, 1)
+  grad(f.sheen, "VERTICAL", { 0, 0, 0, 0.45 }, { 1, 0.85, 0.6, 0.05 })
+  if rivets ~= false then
+    for _, pt in ipairs({ { "TOPLEFT", 5, -5 }, { "TOPRIGHT", -5, -5 }, { "BOTTOMLEFT", 5, 5 }, { "BOTTOMRIGHT", -5, 5 } }) do
+      local r = f:CreateTexture(nil, "OVERLAY"); r:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask"); r:SetSize(4, 4); r:SetPoint(pt[1], pt[2], pt[3])
+      r:SetVertexColor(0.86, 0.72, 0.38)
+    end
+  end
+  UI.Round(f, 7, T.Current().panel, { 0.42, 0.32, 0.21 })
+  return f
+end
+
+-- 1.4.x: an empty board shows one pinned note instead of bare text. fs: the
+-- "nothing here" text; it moves onto the note, which follows its Show/Hide.
+function UI.EmptyNote(fs, anchor, y, w)
+  w = w or 260
+  local par = (fs.GetParent and fs:GetParent()) or anchor
+  local n = UI.Paper(CreateFrame("Frame", nil, par, "BackdropTemplate"), 3)
+  n:SetSize(w, 60); n:SetPoint("TOP", anchor, "TOP", 0, y or -24); n:SetFrameLevel((par:GetFrameLevel() or 1) + 5)
+  n.sh = n:CreateTexture(nil, "BACKGROUND", nil, -8); n.sh:SetColorTexture(0, 0, 0, 0.35)
+  n.sh:SetPoint("TOPLEFT", 4, -5); n.sh:SetPoint("BOTTOMRIGHT", 4, -5)
+  n.pin = n:CreateTexture(nil, "OVERLAY", nil, 6); n.pin:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  n.pin:SetSize(11, 11); n.pin:SetPoint("TOP", 0, 5); n.pin:SetVertexColor(0.72, 0.1, 0.08)
+  fs:SetParent(n); fs:ClearAllPoints(); fs:SetPoint("CENTER", 0, -2); fs:SetWidth(w - 28); fs:SetJustifyH("CENTER")
+  fs:SetTextColor(0.36, 0.25, 0.14)
+  local setText, show, hide, setShown = fs.SetText, fs.Show, fs.Hide, fs.SetShown
+  fs.SetPoint = function() end; fs.ClearAllPoints = function() end   -- the note is placed, not the text
+  fs.SetText = function(self, t) setText(self, t); n:SetHeight(math.max(48, (self:GetStringHeight() or 14) + 30)) end
+  fs.Show = function(self) show(self); n:Show() end
+  fs.Hide = function(self) hide(self); n:Hide() end
+  fs.SetShown = function(self, on) setShown(self, on); n:SetShown(on and true or false) end
+  fs.note = n
+  return n
+end
+
+-- 1.4.x: a wax seal pressed onto the page (a booking was made) with the coin sound
+function UI.Stamp(parent, point, rel, relPoint, x, y)
+  local st = parent.gemStamp
+  if not st then
+    st = CreateFrame("Frame", nil, parent); st:SetSize(64, 64); st:SetFrameLevel(parent:GetFrameLevel() + 30)
+    st.t = st:CreateTexture(nil, "OVERLAY"); st.t:SetAllPoints(); st.t:SetTexture(MEDIA .. "seal"); st.t:SetRotation(math.rad(-12))
+    local ag = st:CreateAnimationGroup()
+    local a1 = ag:CreateAnimation("Alpha"); a1:SetFromAlpha(0); a1:SetToAlpha(1); a1:SetDuration(0.12); a1:SetOrder(1)
+    local s1 = ag:CreateAnimation("Scale"); if s1.SetScaleFrom then s1:SetScaleFrom(1.8, 1.8); s1:SetScaleTo(1, 1) else s1:SetFromScale(1.8, 1.8); s1:SetToScale(1, 1) end
+    s1:SetDuration(0.16); s1:SetOrder(1)
+    local a2 = ag:CreateAnimation("Alpha"); a2:SetFromAlpha(1); a2:SetToAlpha(0); a2:SetStartDelay(1.4); a2:SetDuration(0.6); a2:SetOrder(2)
+    ag:SetScript("OnFinished", function() st:Hide() end)
+    st.ag = ag
+    parent.gemStamp = st
+  end
+  st:ClearAllPoints(); st:SetPoint(point or "CENTER", rel or parent, relPoint or point or "CENTER", x or 0, y or 0)
+  st:Show(); st.ag:Stop(); st.ag:Play()
+  if PlaySound and SOUNDKIT and SOUNDKIT.LOOT_WINDOW_COIN_SOUND then pcall(PlaySound, SOUNDKIT.LOOT_WINDOW_COIN_SOUND) end
+end
+
+-- 1.4.x: an iron nail head (posters on the board)
+function UI.Nail(parent, size)
+  local n = parent:CreateTexture(nil, "OVERLAY", nil, 6); n:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  n:SetSize(size or 12, size or 12); n:SetVertexColor(0.30, 0.28, 0.26)
+  local hi = parent:CreateTexture(nil, "OVERLAY", nil, 7); hi:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  hi:SetSize((size or 12) * 0.45, (size or 12) * 0.45); hi:SetPoint("CENTER", n, "CENTER", -1, 1); hi:SetVertexColor(0.75, 0.72, 0.68, 0.8)
+  n.hi = hi
+  return n
+end
+
+-- rounded corners: a quarter of the background colour over each corner (and an
+-- arc in the border colour). bg: the colour behind the box; r: radius in px
+function UI.Round(frame, r, bg, border)
+  r = r or 8
+  local o = frame.rounder
+  if not o then
+    o = CreateFrame("Frame", nil, frame); o:SetAllPoints(); o:SetFrameLevel(frame:GetFrameLevel() + 25); o:EnableMouse(false)
+    o.c = {}
+    local SPOTS = { { "TOPLEFT", 0, 1, 0, 1 }, { "TOPRIGHT", 1, 0, 0, 1 }, { "BOTTOMLEFT", 0, 1, 1, 0 }, { "BOTTOMRIGHT", 1, 0, 1, 0 } }
+    for i, s in ipairs(SPOTS) do
+      local fill = o:CreateTexture(nil, "OVERLAY", nil, 1); fill:SetTexture(MEDIA .. "corner_fill"); fill:SetTexCoord(s[2], s[3], s[4], s[5])
+      local ring = o:CreateTexture(nil, "OVERLAY", nil, 2); ring:SetTexture(MEDIA .. "corner_ring"); ring:SetTexCoord(s[2], s[3], s[4], s[5])
+      fill:SetPoint(s[1]); ring:SetPoint(s[1])
+      o.c[i] = { fill, ring }
+    end
+    frame.rounder = o
+  end
+  for _, p in ipairs(o.c) do
+    p[1]:SetSize(r, r); p[2]:SetSize(r, r)
+    p[1]:SetVertexColor(bg[1], bg[2], bg[3], 1)
+    p[2]:SetShown(border ~= nil)
+    if border then p[2]:SetVertexColor(border[1], border[2], border[3], border[4] or 1) end
+  end
+  return o
+end
+
+-- round brass-rimmed backing for an icon button
+local function brass(b)
+  local r = b:CreateTexture(nil, "BACKGROUND", nil, -2); r:SetTexture(CIRCLE); r:SetAllPoints(); r:SetVertexColor(GOLD_D[1] * 1.3, GOLD_D[2] * 1.3, GOLD_D[3] * 1.3)
+  local i = b:CreateTexture(nil, "BACKGROUND", nil, -1); i:SetTexture(CIRCLE); i:SetPoint("TOPLEFT", 2, -2); i:SetPoint("BOTTOMRIGHT", -2, 2)
+  i:SetVertexColor(0.17, 0.11, 0.08)
+  b:SetBackdropColor(0, 0, 0, 0)
+  b:HookScript("OnEnter", function(self) self:SetBackdropColor(0, 0, 0, 0); r:SetVertexColor(GOLD[1], GOLD[2], GOLD[3]) end)
+  -- 1.4.x: the symbol is light gold in both factions (the theme's muted grey was too dark on the brass)
+  local function rest() if b.icon then b.icon:SetVertexColor(0.95, 0.84, 0.58) end end
+  b:HookScript("OnLeave", function() r:SetVertexColor(GOLD_D[1] * 1.3, GOLD_D[2] * 1.3, GOLD_D[3] * 1.3); rest() end)
+  b:HookScript("OnEnter", function() if b.icon then b.icon:SetVertexColor(1, 0.95, 0.78) end end)
+  rest()
+end
+
+-- 1.4.x: the menu shows game icons instead of drawn line icons ({ horde, alliance } where it differs)
+local NAV_GAME_ICON = {
+  home = { "Spell_Arcane_TeleportOrgrimmar", "Spell_Arcane_TeleportStormWind" },
+  events = "INV_Scroll_03", ledger = "INV_Misc_Book_09", gp = "INV_Misc_Coin_02",
+  ach = "Achievement_General", banner = { "INV_BannerPVP_01", "INV_BannerPVP_02" },
+  members = "INV_Misc_GroupNeedMore", org = "INV_Crown_01",
+  raids = "INV_Misc_Head_Dragon_01", pvp = "Ability_DualWield",
+}
+UI.NAV_GAME_ICON = NAV_GAME_ICON
+
 local function navButton(parent)
   local th = T.Current()
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   b:SetHeight(25)
   W.Paint(b, { 0, 0, 0, 0 }, { 0, 0, 0, 0 })
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetSize(17, 17); b.icon:SetPoint("LEFT", 9, 0)
+  -- 1.4.x: game icons in a small gold-rimmed socket
+  b.sock = b:CreateTexture(nil, "ARTWORK", nil, 0); b.sock:SetSize(21, 21); b.sock:SetPoint("LEFT", 8, 0)
+  b.sock:SetColorTexture(1, 1, 1, 1); grad(b.sock, "VERTICAL", GOLD_D, { 0.96, 0.84, 0.48 })
+  b.sockIn = b:CreateTexture(nil, "ARTWORK", nil, 1); b.sockIn:SetSize(19, 19); b.sockIn:SetPoint("CENTER", b.sock); b.sockIn:SetColorTexture(0.05, 0.04, 0.03, 1)
+  b.sock:Hide(); b.sockIn:Hide()   -- shown only for game icons (the back arrow and settings rows keep none)
+  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2)
+  b.icon:SetSize(19, 19); b.icon:SetPoint("CENTER", b.sock)
   b.text = W.Text(b, 12, "nav")
   b.text:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
   b.badgeBg = CreateFrame("Frame", nil, b, "BackdropTemplate")
@@ -119,15 +377,26 @@ local function navButton(parent)
   b.badge:SetPoint("CENTER", 0, 0)
   b.text:SetPoint("RIGHT", b.badgeBg, "LEFT", -4, 0)
   b.text:SetWordWrap(false)
-  b:SetScript("OnEnter", function(self) if not self.active then self:SetBackdropColor(th.panel2[1], th.panel2[2], th.panel2[3], 0.8) end end)
-  b:SetScript("OnLeave", function(self) if not self.active then self:SetBackdropColor(0, 0, 0, 0) end end)
+  b.glow = b:CreateTexture(nil, "BACKGROUND", nil, 1); b.glow:SetAllPoints(); b.glow:SetColorTexture(1, 1, 1, 1)
+  grad(b.glow, "HORIZONTAL", { GOLD[1], GOLD[2], GOLD[3], 0.28 }, { GOLD[1], GOLD[2], GOLD[3], 0 }); b.glow:Hide()
+  b.edge = b:CreateTexture(nil, "ARTWORK", nil, 2); b.edge:SetWidth(4); b.edge:SetPoint("TOPLEFT", 0, -2); b.edge:SetPoint("BOTTOMLEFT", 0, 2)
+  b.edge:SetColorTexture(1, 1, 1, 1); grad(b.edge, "VERTICAL", GOLD_D, { 0.96, 0.84, 0.48 }); b.edge:Hide()
+  b:SetScript("OnEnter", function(self) if not self.active then self.text:SetTextColor(1, 0.96, 0.86) end end)
+  b:SetScript("OnLeave", function(self) if not self.active then self.text:SetTextColor(th.nav[1], th.nav[2], th.nav[3]) end end)
   b:SetScript("OnClick", function(self) UI.Show(self.entry) end)
   return b
 end
 
 local function groupLabel(parent)
-  local fs = W.Text(parent, 10, "navMuted")
-  return fs
+  local th = T.Current()
+  local h = CreateFrame("Frame", nil, parent); h:SetHeight(16)
+  h.t = W.Text(h, 12, "htitle"); W.SetFont(h.t, "Fonts\\MORPHEUS.TTF", 13, ""); h.t:SetPoint("CENTER", 0, 0)
+  h.l = h:CreateTexture(nil, "ARTWORK"); h.l:SetHeight(1); h.l:SetColorTexture(1, 1, 1, 1)
+  h.l:SetPoint("LEFT", 0, 0); h.l:SetPoint("RIGHT", h.t, "LEFT", -6, 0); grad(h.l, "HORIZONTAL", { GOLD_D[1], GOLD_D[2], GOLD_D[3], 0 }, { GOLD[1], GOLD[2], GOLD[3], 0.9 })
+  h.r = h:CreateTexture(nil, "ARTWORK"); h.r:SetHeight(1); h.r:SetColorTexture(1, 1, 1, 1)
+  h.r:SetPoint("LEFT", h.t, "RIGHT", 6, 0); h.r:SetPoint("RIGHT", 0, 0); grad(h.r, "HORIZONTAL", { GOLD[1], GOLD[2], GOLD[3], 0.9 }, { GOLD_D[1], GOLD_D[2], GOLD_D[3], 0 })
+  function h:SetText(s) self.t:SetText(s) end
+  return h
 end
 
 -- 1.0: the menu scrolls above the calendar (fixed 200 px at the bottom)
@@ -135,7 +404,7 @@ local function navArea()
   if win.navScroll then return win.navScroll.content end
   local s = W.Scroll(win.side)
   s:SetPoint("TOPLEFT", 0, 0); s:SetPoint("TOPRIGHT", 0, 0)
-  s:SetPoint("BOTTOM", win.side, "BOTTOM", 0, (ns.Calendar and ns.Calendar.HEIGHT or 200) + 8)
+  s:SetPoint("BOTTOM", win.side, "BOTTOM", 0, (ns.Calendar and (ns.Calendar.HEIGHT + ns.Calendar.HANDLE_H) or 200) + 8)
   win.navScroll = s
   return s.content
 end
@@ -158,7 +427,7 @@ local function buildNav()
       nh = nh + 1
       local h = win.navHeads[nh] or groupLabel(side)
       win.navHeads[nh] = h
-      h:ClearAllPoints(); h:SetPoint("TOPLEFT", 14, y - 4)
+      h:ClearAllPoints(); h:SetPoint("TOPLEFT", 10, y - 4); h:SetPoint("RIGHT", side, "RIGHT", -14, 0)
       h:SetText(ns.L["NAV_" .. grp:upper()] or grp)
       h:Show()
       y = y - 22
@@ -168,9 +437,13 @@ local function buildNav()
         win.navBtns[nb] = b
         b.entry = e.id
         b:ClearAllPoints(); b:SetPoint("TOPLEFT", 6, y); b:SetPoint("RIGHT", side, "RIGHT", -6, 0)
-        b.icon:SetTexture(e.icon or W.Icon("chevron"))
-        b.ownIcon = W.IsOwnIcon(e.icon) or not e.icon
+        local gi = NAV_GAME_ICON[e.id]
+        if type(gi) == "table" then gi = (T.Current().key == "alliance") and gi[2] or gi[1] end
+        local ic = (gi and "Interface\\Icons\\" .. gi) or e.icon or W.Icon("chevron")
+        b.icon:SetTexture(ic)
+        b.ownIcon = W.IsOwnIcon(ic) or not ic
         if b.ownIcon then b.icon:SetTexCoord(0, 1, 0, 1) else b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.icon:SetVertexColor(1, 1, 1) end
+        b.sock:SetShown(not b.ownIcon); b.sockIn:SetShown(not b.ownIcon)
         b:Show()
         y = y - 26
       end
@@ -338,9 +611,16 @@ local function buildWindow()
   head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(56)
   local hbg = head:CreateTexture(nil, "BACKGROUND")
   hbg:SetAllPoints()
-  hbg:SetColorTexture(th.banner[1], th.banner[2], th.banner[3], 0.35)
+  hbg:SetColorTexture(1, 1, 1, 1)
+  -- dark wood in the faction's colour, lighter at the top
+  local c = th.banner
+  grad(hbg, "VERTICAL", { c[1] * 0.35 + 0.06, c[2] * 0.35 + 0.04, c[3] * 0.35 + 0.03 }, { c[1] * 0.75 + 0.08, c[2] * 0.6 + 0.06, c[3] * 0.6 + 0.05 })
+  local hw = head:CreateTexture(nil, "BACKGROUND", nil, -1); hw:SetAllPoints(); UI.Material(hw, "woodplain", "header")
+  hbg:SetDrawLayer("BACKGROUND", 1); grad(hbg, "VERTICAL", { 0, 0, 0, 0.45 }, { 1, 0.85, 0.6, 0.06 })
+  local hl = head:CreateTexture(nil, "BORDER"); hl:SetHeight(1); hl:SetPoint("TOPLEFT"); hl:SetPoint("TOPRIGHT"); hl:SetColorTexture(1, 0.86, 0.6, 0.15)
   local crestBtn = CreateFrame("Button", nil, head)
-  crestBtn:SetSize(44, 44); crestBtn:SetPoint("LEFT", 12, -2)
+  crestBtn:SetSize(54, 54); crestBtn:SetPoint("LEFT", 12, -9)   -- 1.4.x: bigger, hanging over the inlay
+  crestBtn:SetFrameLevel(head:GetFrameLevel() + 20)
   local crest = crestBtn:CreateTexture(nil, "ARTWORK")
   crest:SetAllPoints()
   crest:SetTexture(W.Icon("crest_" .. th.key))
@@ -385,9 +665,8 @@ local function buildWindow()
   end)
   f.trophies:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.trophies:Hide()
-  local line = head:CreateTexture(nil, "ARTWORK")
-  line:SetColorTexture(th.border[1], th.border[2], th.border[3], 1)
-  line:SetHeight(1); line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT")
+  local line = UI.GoldInlay(head, 3)
+  line:SetPoint("BOTTOMLEFT", 0, -1); line:SetPoint("BOTTOMRIGHT", 0, -1)
   local close = W.Close(f)
   close:ClearAllPoints(); close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
   f.gear = W.IconButton(head, "settings", 30, ns.L.TAB_SETTINGS)
@@ -411,12 +690,31 @@ local function buildWindow()
   end)
   f.viewAs:SetPoint("RIGHT", f.help, "LEFT", -10, 0)
   f.help:SetScript("OnClick", function() UI.ToggleHelp() end)
+  for _, b in ipairs({ f.help, f.bell, f.gear }) do brass(b) end
 
   -- sidebar
   f.side = CreateFrame("Frame", nil, f, "BackdropTemplate")
-  f.side:SetPoint("TOPLEFT", 1, -57); f.side:SetPoint("BOTTOMLEFT", 1, 29)
+  f.side:SetPoint("TOPLEFT", 1, -60); f.side:SetPoint("BOTTOMLEFT", 1, 29)
   f.side:SetWidth(SIDE)
-  W.Paint(f.side, { th.bg[1] * 0.85, th.bg[2] * 0.85, th.bg[3] * 0.85, 1 }, th.line)
+  W.Paint(f.side, { th.bg[1] * 0.85, th.bg[2] * 0.85, th.bg[3] * 0.85, 1 }, { 0, 0, 0, 0 })
+  -- leather: lighter towards the top left, a dark edge and a stitched seam on the right
+  local lt = f.side:CreateTexture(nil, "BACKGROUND", nil, 0); lt:SetAllPoints(); UI.Material(lt, "leather", "side")
+  local lb = f.side:CreateTexture(nil, "BACKGROUND", nil, 1); lb:SetAllPoints(); lb:SetColorTexture(1, 1, 1, 1)
+  grad(lb, "VERTICAL", { 0, 0, 0, 0.18 }, { 1, 0.85, 0.6, 0.04 })
+  local edge = f.side:CreateTexture(nil, "BORDER"); edge:SetWidth(1); edge:SetPoint("TOPRIGHT"); edge:SetPoint("BOTTOMRIGHT"); edge:SetColorTexture(0.05, 0.03, 0.02, 1)
+  local edge2 = f.side:CreateTexture(nil, "BORDER"); edge2:SetWidth(1); edge2:SetPoint("TOPRIGHT", -1, 0); edge2:SetPoint("BOTTOMRIGHT", -1, 0)
+  edge2:SetColorTexture(GOLD_D[1], GOLD_D[2], GOLD_D[3], 0.8)
+  f.seam = {}
+  for i = 0, 120 do
+    local s = f.side:CreateTexture(nil, "BORDER"); s:SetSize(1, 4); s:SetPoint("TOPRIGHT", -7, -10 - i * 8)
+    s:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.35)
+    f.seam[i + 1] = s
+  end
+  local function seam()
+    local h = f.side:GetHeight() or 0
+    for i, s in ipairs(f.seam) do s:SetShown(10 + (i - 1) * 8 + 4 < h - 8) end
+  end
+  f.side:HookScript("OnSizeChanged", seam); seam()
   f.navDirty = true
 
   -- content with optional sub-tabs
@@ -482,7 +780,10 @@ local function buildWindow()
   -- footer: family bar in the family look (dark blue)
   local foot = CreateFrame("Frame", nil, f, "BackdropTemplate")
   foot:SetPoint("BOTTOMLEFT", 1, 1); foot:SetPoint("BOTTOMRIGHT", -1, 1); foot:SetHeight(28)
-  W.Paint(foot, { 0.059, 0.102, 0.157, 1 }, { 0.184, 0.365, 0.6, 1 })
+  W.Paint(foot, { 0.11, 0.07, 0.055, 1 }, { 0, 0, 0, 0 })
+  local fw = foot:CreateTexture(nil, "BACKGROUND", nil, 1); fw:SetPoint("TOPLEFT", 1, -1); fw:SetPoint("BOTTOMRIGHT", -1, 1); UI.Material(fw, "woodplain", "foot")
+  local fl = foot:CreateTexture(nil, "ARTWORK"); fl:SetHeight(2); fl:SetPoint("TOPLEFT"); fl:SetPoint("TOPRIGHT"); fl:SetColorTexture(1, 1, 1, 1)
+  grad(fl, "VERTICAL", GOLD_D, GOLD)
   f.family = ns.Family.Bar(foot, ns.L.FAMILY)
   f.family:SetPoint("LEFT", 12, 0)
   local ver = foot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -613,7 +914,6 @@ badgesAgain = function()
     if e and e.badge then setBadge(b, badgeOf(e, true)) end
   end
 end
-function UI.BadgesDirty() badgeCache = {} end
 
 local function refreshChrome()
   local th = T.Current()
@@ -639,14 +939,15 @@ local function refreshChrome()
       b.active = active
       b.text:SetText(e.label and e.label() or e.id)
       setBadge(b, badgeOf(e))
+      b:SetBackdropColor(0, 0, 0, 0)
+      b.active = active
+      if b.edge then b.edge:SetShown(active); b.glow:SetShown(active) end
       if active then
-        b:SetBackdropColor(th.accent[1], th.accent[2], th.accent[3], 1)
         b.text:SetTextColor(1, 0.95, 0.85)
-        if b.ownIcon then b.icon:SetVertexColor(1, 0.95, 0.85) end
+        if b.ownIcon then b.icon:SetVertexColor(GOLD[1] * 1.15, GOLD[2] * 1.15, GOLD[3] * 1.15) else b.icon:SetVertexColor(1, 1, 1) end
       else
-        b:SetBackdropColor(0, 0, 0, 0)
         b.text:SetTextColor(th.nav[1], th.nav[2], th.nav[3])
-        if b.ownIcon then b.icon:SetVertexColor(th.navMuted[1], th.navMuted[2], th.navMuted[3]) end
+        if b.ownIcon then b.icon:SetVertexColor(GOLD[1] * 0.85, GOLD[2] * 0.85, GOLD[3] * 0.85) else b.icon:SetVertexColor(0.78, 0.78, 0.78) end
       end
     end
   end
@@ -667,14 +968,23 @@ local function refreshChrome()
     if not b then
       b = W.Button(win.body, "", false, 24)
       b:SetScript("OnClick", function(self) UI.Show(self.view) end)
+      -- 1.4.x: tabs are small wooden plaques; the open one has a gold rim and a gold bar below
+      UI.Plate(b, false)
+      W.SetFont(b.label, "Fonts\\MORPHEUS.TTF", 13, "")
+      b.under = b:CreateTexture(nil, "OVERLAY"); b.under:SetHeight(2); b.under:SetPoint("BOTTOMLEFT", 6, 2); b.under:SetPoint("BOTTOMRIGHT", -6, 2)
+      b.under:SetColorTexture(1, 1, 1, 1); grad(b.under, "HORIZONTAL", { GOLD[1], GOLD[2], GOLD[3], 0.2 }, { 0.98, 0.86, 0.5, 1 })
+      b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(0.86, 0.68, 0.30, 1) end)
+      b:SetScript("OnLeave", function(self) local on = self.view == win.current; self:SetBackdropBorderColor(on and 0.86 or 0.42, on and 0.68 or 0.32, on and 0.30 or 0.21, 1) end)
       win.subtabs[i] = b
     end
     b.view = vid
     local v = UI.views[vid]
     W.SetLabel(b, v and v.label and v.label() or vid)
+    b:SetWidth(math.max(60, (b.label:GetStringWidth() or 40) + 26))
     local active = vid == win.current
-    b:SetBackdropColor(unpack(active and th.accent or th.panel2))
-    b.label:SetTextColor(unpack(active and { 1, 0.95, 0.85 } or th.text))
+    b:SetBackdropBorderColor(active and 0.86 or 0.42, active and 0.68 or 0.32, active and 0.30 or 0.21, 1)
+    b.under:SetShown(active)
+    b.label:SetTextColor(unpack(active and { 0.98, 0.86, 0.50 } or { 0.80, 0.72, 0.60 }))
     b:ClearAllPoints()
     if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 12, -10) end
     b:Show()
@@ -736,17 +1046,43 @@ doRefresh = function()
     if not v then return end
     local p = win.panels[id]
     local top = win.hasTabs and -44 or -12
+    -- 1.4.x: settings pages are written on one sheet of parchment, sealed at the top
+    -- (the guild's statute); the page sits inside it, so its texts ink by themselves
+    local isSet = UI.entryOf[id] == "settings"
+    if isSet and not win.statute then
+      local st = CreateFrame("Frame", nil, win.body, "BackdropTemplate")
+      UI.Paper(st, 10)
+      st.seal = st:CreateTexture(nil, "OVERLAY", nil, 6); st.seal:SetTexture(MEDIA .. "seal"); st.seal:SetSize(46, 46)
+      st.seal:SetPoint("TOPRIGHT", -8, 10); st.seal:SetRotation(math.rad(10))
+      win.statute = st
+    end
+    local host = isSet and win.statute or win.body
+    if win.statute then
+      win.statute:SetShown(isSet)
+      if isSet then win.statute:ClearAllPoints(); win.statute:SetPoint("TOPLEFT", 4, top + 6); win.statute:SetPoint("BOTTOMRIGHT", -4, 4) end
+    end
+    local inset = isSet and 16 or 12
     if not p then
-      p = CreateFrame("Frame", nil, win.body)
+      p = CreateFrame("Frame", nil, host)
       win.panels[id] = p
-      p:SetPoint("TOPLEFT", 12, top); p:SetPoint("BOTTOMRIGHT", -12, 12)
+      p:SetPoint("TOPLEFT", host, "TOPLEFT", inset, isSet and -14 or top); p:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -inset, isSet and 10 or 12)
       v.build(p)
       p:SetAlpha(win.previewOn and 0.8 or 1)
     else
       p:ClearAllPoints()
-      p:SetPoint("TOPLEFT", 12, top); p:SetPoint("BOTTOMRIGHT", -12, 12)
+      p:SetPoint("TOPLEFT", host, "TOPLEFT", inset, isSet and -14 or top); p:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -inset, isSet and 10 or 12)
     end
     p:Show()
+    -- 1.4.x: a new page fades in softly (not on every refresh of the same page)
+    if win.fadedId ~= id then
+      win.fadedId = id
+      if not p.gemFade then
+        local ag = p:CreateAnimationGroup()
+        local a = ag:CreateAnimation("Alpha"); a:SetFromAlpha(0); a:SetToAlpha(1); a:SetDuration(0.18)
+        p.gemFade = ag
+      end
+      p.gemFade:Stop(); p.gemFade:Play()
+    end
     -- 1.1.2: the page's own part, per page (/gem debug perf: "page <id>")
     local tp = ns.Perf.Start()
     v.refresh(p)
@@ -756,6 +1092,7 @@ end
 -- Section heading with a thin line
 function UI.Section(parent, text)
   local fs = W.Text(parent, 12, "title")
+  W.SetFont(fs, "Fonts\\MORPHEUS.TTF", 14, "")   -- 1.4.x: headings in the book hand
   fs:SetText(text)
   local l = parent:CreateTexture(nil, "ARTWORK")
   local c = T.Current().line

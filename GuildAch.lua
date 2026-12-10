@@ -368,30 +368,6 @@ function GA.Seasons(ctx)
   return out
 end
 
--- banner value (GP of the 28 days before ts) from a sorted list with prefix sums
-local function bannerValues(ctx)
-  if ctx.banner then return ctx.banner end
-  local ts, sum, acc = {}, {}, 0
-  for _, e in ipairs(ctx.gp) do acc = acc + e.amt; ts[#ts + 1] = e.ts; sum[#sum + 1] = acc end
-  local function upto(t)   -- sum of all entries with ts < t
-    local lo, hi = 1, #ts
-    local r = 0
-    while lo <= hi do
-      local mid = math.floor((lo + hi) / 2)
-      if ts[mid] < t then r = sum[mid]; lo = mid + 1 else hi = mid - 1 end
-    end
-    return r
-  end
-  ctx.banner = function(t) return upto(t) - upto(t - 28 * DAY) end
-  return ctx.banner
-end
-GA.BannerValue = function(ctx, t) return bannerValues(ctx)(t) end
-
-local function topLevel()
-  local th = ns.Profile.Get().banner or { 1000, 3000, 6000 }
-  return th[#th] or 6000
-end
-
 -- conditions for whole seasons; return the time it became true or nil
 local WHERE = {}
 GA.WHERE = WHERE

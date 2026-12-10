@@ -210,3 +210,9 @@ ns.AddLocale("ptBR", {
   PS_MERGE_CONFIRM = "Unir %s a %s?\n\nTodos os pontos, entradas e conquistas do nome antigo passam ao novo personagem; o nome antigo é apagado para toda a guilda.",
   PS_MERGE_DONE = "%s agora é %s.",
 })
+ns.AddLocale("enUS", { BANNER_LEAD_SHORT = "Leadership", BANNER_LEAD_CLICK = "Click: change the goals of this or the next season." })
+ns.AddLocale("deDE", { BANNER_LEAD_SHORT = "Leitung", BANNER_LEAD_CLICK = "Klick: Ziele dieser oder der nächsten Saison ändern." })
+ns.AddLocale("frFR", { BANNER_LEAD_SHORT = "Direction", BANNER_LEAD_CLICK = "Clic : modifier les objectifs de cette saison ou de la suivante." })
+ns.AddLocale("esES", { BANNER_LEAD_SHORT = "Líderes", BANNER_LEAD_CLICK = "Clic: cambiar las metas de esta temporada o de la próxima." })
+ns.AddLocale("itIT", { BANNER_LEAD_SHORT = "Direzione", BANNER_LEAD_CLICK = "Clic: cambia gli obiettivi di questa stagione o della prossima." })
+ns.AddLocale("ptBR", { BANNER_LEAD_SHORT = "Liderança", BANNER_LEAD_CLICK = "Clique: mudar as metas desta temporada ou da próxima." })

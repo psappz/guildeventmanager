@@ -6,12 +6,6 @@ local U, G, T, W, UI = ns.U, ns.Guild, ns.Theme, ns.W, ns.UI
 local L = ns.L
 local R = ns.Ranks
 
-local function rankOptions()
-  local o = {}
-  for i = 1, 20 do local n = G.rankNames[i]; if n then o[#o + 1] = { n, n } end end
-  return o
-end
-
 local function set(field, v) ns.Profile.Update(function(pr) pr[field] = v end) end
 
 -- A protected macro button on UIParent over a placeholder in the page

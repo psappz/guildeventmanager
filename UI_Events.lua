@@ -44,20 +44,34 @@ function V.AnyCreate()
   return false
 end
 
+-- 1.4.x: every event is a notice of parchment pinned to the guild's board
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local function makeRow(parent)
   local th = T.Current()
   local r = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  r:SetHeight(ROW_H - 4)
-  W.Paint(r, th.panel2, th.line)
+  r:SetHeight(ROW_H - 6)
+  W.Paint(r, { 0.85, 0.78, 0.62, 1 }, { 0, 0, 0, 0 })   -- light: the texts check the card behind them
+  r.shadow = r:CreateTexture(nil, "BACKGROUND", nil, -7); r.shadow:SetPoint("TOPLEFT", 3, -3); r.shadow:SetPoint("BOTTOMRIGHT", 3, -3)
+  r.shadow:SetColorTexture(0, 0, 0, 0.45)
+  -- a strip of the guild achievement parchment (the big parchment stretched to a strip looked streaky)
+  r.paper = r:CreateTexture(nil, "BACKGROUND", nil, 1); r.paper:SetAllPoints()
+  r.paper:SetTexture("Interface\\ACHIEVEMENTFRAME\\UI-GuildAchievement-Parchment-Horizontal"); r.paper:SetTexCoord(0.05, 0.95, 0.30, 0.42)
+  r.light = r:CreateTexture(nil, "BACKGROUND", nil, 2); r.light:SetAllPoints(); r.light:SetColorTexture(1, 0.97, 0.88, 0.32)   -- a lighter paper
+  r.glow = r:CreateTexture(nil, "BACKGROUND", nil, 3); r.glow:SetAllPoints(); r.glow:SetColorTexture(1, 0.92, 0.7, 0.18); r.glow:Hide()
+  r.pin = r:CreateTexture(nil, "OVERLAY", nil, 3); r.pin:SetTexture(CIRCLE); r.pin:SetSize(10, 10); r.pin:SetPoint("TOP", r, "TOPLEFT", 26, 4)
+  r.pin:SetVertexColor(0.72, 0.1, 0.08)
   r.icon = UI.DateTile(r, 42, 34)
-  r.icon:SetPoint("LEFT", 4, 0)
-  r.name = W.Text(r, 12, "text")
-  r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 10, -2)
-  r.meta = W.Text(r, 10, "muted")
-  r.meta:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 10, 2)
+  r.icon:SetPoint("LEFT", 6, 0)
+  -- the date as a small dark tag on the notice
+  r.icon:SetBackdropColor(0.22, 0.14, 0.10, 1); r.icon:SetBackdropBorderColor(0.45, 0.30, 0.15, 1)
+  r.icon.wd:SetTextColor(0.85, 0.75, 0.55); r.icon.day:SetTextColor(0.96, 0.84, 0.52)
+  r.name = W.Text(r, 14); W.SetFont(r.name, "Fonts\\MORPHEUS.TTF", 15, ""); UI.Ink(r.name, UI.INK_TEXT)
+  r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 10, 0)
+  r.meta = W.Text(r, 11); UI.Ink(r.meta, UI.INK_MUTED)
+  r.meta:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 10, 1)
   r.chev = W.IconTex(r, "chevron", 14, "muted")
-  r.chev:SetPoint("RIGHT", -8, 0)
-  r.count = W.Text(r, 10, "muted")
+  r.chev:SetPoint("RIGHT", -8, 0); r.chev:SetVertexColor(0.36, 0.24, 0.12)
+  r.count = W.Text(r, 11); UI.Ink(r.count, UI.INK_MUTED)
   r.count:SetPoint("RIGHT", r.chev, "LEFT", -8, 0)
   r.action = W.Button(r, "", true, 22)   -- kept for old code paths, not shown
   r.action:Hide()
@@ -65,8 +79,8 @@ local function makeRow(parent)
   r.pill:SetPoint("RIGHT", r.count, "LEFT", -10, 0)
   r.tag = UI.Pill(r)
   r.tag:SetPoint("RIGHT", r.pill, "LEFT", -6, 0)
-  r:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(th.title[1], th.title[2], th.title[3], 1) end)
-  r:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(th.line[1], th.line[2], th.line[3], 1) end)
+  r:SetScript("OnEnter", function(self) self.glow:Show() end)
+  r:SetScript("OnLeave", function(self) self.glow:Hide() end)
   r:SetScript("OnClick", function(self) V.OpenDetail(self.ev) end)
   return r
 end
@@ -81,21 +95,34 @@ local function buildList(p)
   list.new:SetPoint("TOPRIGHT", 0, 4)
   list.new:SetScript("OnClick", function() V.OpenEditor(nil) end)
   list.head.line:SetPoint("RIGHT", list.new, "LEFT", -8, 0)
-  list.scroll = W.Scroll(list)
-  list.scroll:SetPoint("TOPLEFT", 0, -26); list.scroll:SetPoint("BOTTOMRIGHT", 0, 0)
+  -- the guild's notice board: planks of wood, the events pinned to it
+  list.board = CreateFrame("Frame", nil, list, "BackdropTemplate")
+  list.board:SetPoint("TOPLEFT", 0, -26); list.board:SetPoint("BOTTOMRIGHT", 0, 0)
+  W.Paint(list.board, { 0.30, 0.21, 0.15, 1 }, { 0.14, 0.09, 0.06, 1 })
+  list.board.wood = list.board:CreateTexture(nil, "BACKGROUND", nil, 0); list.board.wood:SetPoint("TOPLEFT", 1, -1); list.board.wood:SetPoint("BOTTOMRIGHT", -1, 1)
+  UI.Material(list.board.wood, "planks", "board")
+  list.board.shade = list.board:CreateTexture(nil, "BACKGROUND", nil, 1); list.board.shade:SetPoint("TOPLEFT", 1, -1); list.board.shade:SetPoint("BOTTOMRIGHT", -1, 1)
+  list.board.shade:SetColorTexture(1, 1, 1, 1); UI.Grad(list.board.shade, "VERTICAL", { 0, 0, 0, 0.15 }, { 1, 0.9, 0.7, 0.06 })
+  UI.Round(list.board, 9, T.Current().panel, { 0.14, 0.09, 0.06 })
+  list.scroll = W.Scroll(list.board)
+  list.scroll:SetPoint("TOPLEFT", 12, -10); list.scroll:SetPoint("BOTTOMRIGHT", -12, 10)
   list.rows = W.Pool(list.scroll.content, makeRow)
   list.heads = W.Pool(list.scroll.content, function(parent)
     local h = CreateFrame("Frame", nil, parent)
     h:SetHeight(22)
     h.text = UI.Section(h, "")
     h.text:SetPoint("LEFT", 0, -2)
+    W.SetFont(h.text, "Fonts\\MORPHEUS.TTF", 15, ""); h.text:SetTextColor(0.94, 0.80, 0.42)
+    h.text:SetShadowColor(0, 0, 0, 1); h.text:SetShadowOffset(1, -1)
+    h.text.line:SetColorTexture(0.84, 0.68, 0.30, 0.6)
     return h
   end)
   -- events of modules the player is not interested in: folded away
   list.mutedBtn = W.Button(list.scroll.content, "", false, 20)
   list.mutedBtn:SetScript("OnClick", function() list.showMuted = not list.showMuted; UI.Refresh() end)
-  list.empty = W.Text(list.scroll.content, 12, "muted")
+  list.empty = W.Text(list.scroll.content, 12); list.empty:SetTextColor(0.90, 0.82, 0.66)
   list.empty:SetPoint("TOPLEFT", 4, -8); list.empty:SetPoint("RIGHT", list.scroll.content, "RIGHT", -4, 0)
+  UI.EmptyNote(list.empty, list.board, -40, 300)
 end
 
 local function refreshList(p)
@@ -168,6 +195,9 @@ end
 ---------------------------------------------------------------------------
 -- Detail
 ---------------------------------------------------------------------------
+local function paperize(f, r) return UI.Paper(f, r) end
+V.Paperize = paperize
+
 local function buildDetail(p)
   local d = CreateFrame("Frame", nil, p)
   d:SetAllPoints()
@@ -175,6 +205,8 @@ local function buildDetail(p)
   p.detail = d
   d.icon = UI.DateTile(d, 46, 42)
   d.icon:SetPoint("TOPLEFT", 0, 0)
+  d.icon:SetBackdropColor(0.22, 0.14, 0.10, 1); d.icon:SetBackdropBorderColor(0.60, 0.46, 0.20, 1)
+  d.icon.wd:SetTextColor(0.85, 0.75, 0.55); d.icon.day:SetTextColor(0.96, 0.84, 0.52)
   d.name = W.Text(d, 16, "title")
   ns.W.SetFont(d.name, "Fonts\\MORPHEUS.TTF", 19, "")
   d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -2)
@@ -190,9 +222,12 @@ local function buildDetail(p)
   d.sign = W.Button(d, L.SIGN_ON, true, 22)
   d.sign:SetPoint("RIGHT", d.back, "LEFT", -6, 0)
 
-  d.left = CreateFrame("Frame", nil, d)
-  d.left:SetPoint("TOPLEFT", 0, -54); d.left:SetPoint("BOTTOMLEFT", 0, 34)
-  d.left:SetPoint("RIGHT", d, "CENTER", -8, 0)
+  -- the left column is a page of parchment (the call to the event)
+  d.leftPaper = paperize(CreateFrame("Frame", nil, d, "BackdropTemplate"), 10)
+  d.leftPaper:SetPoint("TOPLEFT", 0, -54); d.leftPaper:SetPoint("BOTTOMLEFT", 0, 34)
+  d.leftPaper:SetPoint("RIGHT", d, "CENTER", -8, 0)
+  d.left = CreateFrame("Frame", nil, d.leftPaper)
+  d.left:SetPoint("TOPLEFT", 14, -12); d.left:SetPoint("BOTTOMRIGHT", -14, 10)
   local s1 = UI.Section(d.left, L.ABOUT); s1:SetPoint("TOPLEFT", 0, 0)
   -- "How it works": the type's rules (API 7) in a small window
   d.rulesBtn = W.Button(d.left, L.RULES_BTN, true, 20)
@@ -226,7 +261,7 @@ local function buildDetail(p)
   if ns.UITeams then ns.UITeams.Build(d.teams) end
   -- own sign-up: state, comment, the event's own fields
   d.myHead = UI.Section(d.right, L.MY_SIGNUP); d.myHead:SetPoint("TOPLEFT", 0, 0)
-  d.my = W.Box(d.right, 10, 10, "panel2")
+  d.my = paperize(CreateFrame("Frame", nil, d.right, "BackdropTemplate"))
   d.my:SetPoint("TOPLEFT", 0, -22); d.my:SetPoint("RIGHT", 0, 0)
   d.stRow = UI.ChipRow(d.my, function()
     local o = {}
@@ -271,7 +306,7 @@ local function buildDetail(p)
 
   d.signHead = UI.Section(d.right, L.SIGNUPS)
   d.endB = V.EndButtons(d.right)
-  d.signBox = W.Box(d.right, 10, 10, "panel2")
+  d.signBox = paperize(CreateFrame("Frame", nil, d.right, "BackdropTemplate"))
   d.signBox:SetPoint("TOPLEFT", d.signHead, "BOTTOMLEFT", 0, -8); d.signBox:SetPoint("BOTTOMRIGHT", 0, 0)
   d.signScroll = W.Scroll(d.signBox)
   d.signScroll:SetPoint("TOPLEFT", 6, -6); d.signScroll:SetPoint("BOTTOMRIGHT", -6, 6)
@@ -339,10 +374,10 @@ local function refreshDetail(p)
     b.label:SetTextColor(unpack(on and { 1, 0.95, 0.85 } or th.text))
   end
   local top = hasTeams and -84 or -54
-  d.left:ClearAllPoints(); d.left:SetPoint("TOPLEFT", 0, top); d.left:SetPoint("BOTTOMLEFT", 0, 34); d.left:SetPoint("RIGHT", d, "CENTER", -8, 0)
+  d.leftPaper:ClearAllPoints(); d.leftPaper:SetPoint("TOPLEFT", 0, top); d.leftPaper:SetPoint("BOTTOMLEFT", 0, 34); d.leftPaper:SetPoint("RIGHT", d, "CENTER", -8, 0)
   d.right:ClearAllPoints(); d.right:SetPoint("TOPLEFT", d, "TOP", 8, top); d.right:SetPoint("BOTTOMRIGHT", 0, 34)
   local teamsTab = hasTeams and d.tab == "teams"
-  d.left:SetShown(not teamsTab); d.right:SetShown(not teamsTab); d.teams:SetShown(teamsTab)
+  d.leftPaper:SetShown(not teamsTab); d.right:SetShown(not teamsTab); d.teams:SetShown(teamsTab)
   if teamsTab then ns.UITeams.Attach(d.teams, e) end
   local facts = {
     L.FACT_START:format(U.FormatTime(e.start)),
@@ -641,14 +676,17 @@ local function dayLabel(day, i)
 end
 
 local function buildEditor(p)
-  local ed = CreateFrame("Frame", nil, p)
+  -- 1.4.x: the editor is a sheet of parchment: fields are lines of ink
+  local ed = UI.Paper(CreateFrame("Frame", nil, p, "BackdropTemplate"), 10)
+  -- 1.4.x: a darker, aged sheet (the bright parchment was too glaring for a long form)
+  ed.age = ed:CreateTexture(nil, "BACKGROUND", nil, 4); ed.age:SetAllPoints(); ed.age:SetColorTexture(0.42, 0.27, 0.12, 0.30)
   ed:SetAllPoints()
   ed:Hide()
   p.editor = ed
   ed.title = W.Text(ed, 16, "title")
-  ed.title:SetPoint("TOPLEFT", 0, 0)
+  ed.title:SetPoint("TOPLEFT", 16, -14); W.SetFont(ed.title, "Fonts\\MORPHEUS.TTF", 19, "")
   ed.cancel = W.Button(ed, CANCEL or "Cancel", false, 22)
-  ed.cancel:SetPoint("TOPRIGHT", 0, 0)
+  ed.cancel:SetPoint("TOPRIGHT", -14, -12)
   ed.cancel:SetScript("OnClick", function() if ed.ev then V.OpenDetail(ed.ev) else V.ShowList() end end)
   ed.save = W.Button(ed, L.ANNOUNCE, true, 22)
   ed.save:SetPoint("RIGHT", ed.cancel, "LEFT", -6, 0)
@@ -658,7 +696,7 @@ local function buildEditor(p)
   -- left: scrolling form
   local LEFT_W = 4 * TILE_W + 3 * TILE_GAP + 4
   local scroll = W.Scroll(ed)
-  scroll:SetPoint("TOPLEFT", 0, -32); scroll:SetPoint("BOTTOMLEFT", 0, 0); scroll:SetWidth(LEFT_W + 8)
+  scroll:SetPoint("TOPLEFT", 16, -46); scroll:SetPoint("BOTTOMLEFT", 16, 12); scroll:SetWidth(LEFT_W + 8)
   ed.scroll = scroll
   local col = scroll.content
   col:SetWidth(LEFT_W + 8)
@@ -670,7 +708,7 @@ local function buildEditor(p)
     local th = T.Current()
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(TILE_W, TILE_H)
-    W.Paint(b, th.panel2, th.line)
+    W.Paint(b, { 1, 0.97, 0.88, 0.22 }, { 0.36, 0.24, 0.12, 0.45 })   -- 1.4.x: a light card on the editor sheet
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(28, 28); b.icon:SetPoint("LEFT", 7, 0)
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -679,10 +717,8 @@ local function buildEditor(p)
     b.name:SetMaxLines(2); b.name:SetSpacing(1)
     function b:SetSelected(on)
       self.selected = on
-      local bd = on and th.title or th.line
-      self:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
-      local bg = on and th.panel or th.panel2
-      self:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
+      if on then self:SetBackdropBorderColor(0.62, 0.36, 0.08, 1); self:SetBackdropColor(0.90, 0.66, 0.26, 0.40)
+      else self:SetBackdropBorderColor(0.36, 0.24, 0.12, 0.45); self:SetBackdropColor(1, 0.97, 0.88, 0.22) end
       W.Color(self.name, on and "title" or "text")
     end
     b:SetScript("OnEnter", function(self)
@@ -956,9 +992,10 @@ local function buildEditor(p)
 
   -- right: description and preview
   local right = CreateFrame("Frame", nil, ed)
-  right:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 14, 0); right:SetPoint("BOTTOMRIGHT", 0, 0)
+  right:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 14, 0); right:SetPoint("BOTTOMRIGHT", -16, 12)
   local s5 = UI.Section(right, L.F_DESC); s5:SetPoint("TOPLEFT", 0, 0)
   local box = W.Box(right, 10, 10, "panel2")
+  W.Paint(box, { 1, 0.97, 0.88, 0.14 }, { 0.36, 0.24, 0.12, 0.55 })   -- 1.4.x: ruled frame on the sheet
   box:SetPoint("TOPLEFT", 0, -24); box:SetPoint("RIGHT", 0, 0); box:SetHeight(120)
   ed.desc = W.Edit(box, 10, 110, true)
   ed.desc:SetPoint("TOPLEFT", 4, -4); ed.desc:SetPoint("BOTTOMRIGHT", -4, 4)
@@ -971,16 +1008,24 @@ local function buildEditor(p)
   ed.descHint:SetText(L.DESC_HINT)
   local s6 = UI.Section(right, L.ED_PREVIEW)
   s6:SetPoint("TOPLEFT", ed.descHint, "BOTTOMLEFT", 0, -14)
-  ed.card = makeRow(right)
-  ed.card:SetPoint("TOPLEFT", s6, "BOTTOMLEFT", 0, -8); ed.card:SetPoint("RIGHT", right, "RIGHT", 0, 0)
+  -- 1.4.x: the preview hangs on a piece of the notice board, as it will on the events page
+  ed.pvBoard = UI.Board(CreateFrame("Frame", nil, right, "BackdropTemplate"), 8)
+  ed.pvBoard:SetPoint("TOPLEFT", s6, "BOTTOMLEFT", 0, -8); ed.pvBoard:SetPoint("RIGHT", right, "RIGHT", 0, 0); ed.pvBoard:SetHeight(98)
+  ed.card = makeRow(ed.pvBoard)
+  -- 1.4.x: the preview is narrower than the list – a taller notice, name and line wrap
+  ed.card:SetHeight(74)
+  ed.card.count:Hide(); ed.card.pill:SetAlpha(0); ed.card.tag:SetAlpha(0)
+  ed.card.icon:ClearAllPoints(); ed.card.icon:SetPoint("TOPLEFT", 6, -8)
+  ed.card.name:ClearAllPoints(); ed.card.name:SetPoint("TOPLEFT", ed.card.icon, "TOPRIGHT", 10, 0); ed.card.name:SetPoint("RIGHT", -22, 0)
+  ed.card.name:SetWordWrap(true); ed.card.name:SetJustifyH("LEFT")
+  ed.card.meta:ClearAllPoints(); ed.card.meta:SetPoint("TOPLEFT", ed.card.name, "BOTTOMLEFT", 0, -3); ed.card.meta:SetPoint("RIGHT", -22, 0)
+  ed.card.meta:SetWordWrap(true); ed.card.meta:SetJustifyH("LEFT"); if ed.card.meta.SetMaxLines then ed.card.meta:SetMaxLines(3) end
+  ed.card:SetPoint("TOPLEFT", ed.pvBoard, "TOPLEFT", 12, -12); ed.card:SetPoint("RIGHT", ed.pvBoard, "RIGHT", -12, 0)
   ed.card:EnableMouse(false)
   ed.card.action:EnableMouse(false)
-  ed.card.meta:SetPoint("RIGHT", ed.card.action, "LEFT", -6, 0)
-  ed.card.meta:SetWordWrap(false)
-  ed.card.name:SetPoint("RIGHT", ed.card.action, "LEFT", -6, 0)
-  ed.card.name:SetWordWrap(false)
+  -- (1.4.x: the old lines that kept name and line on one row are gone – they wrap now)
   ed.previewText = W.Text(right, 10, "muted")
-  ed.previewText:SetPoint("TOPLEFT", ed.card, "BOTTOMLEFT", 2, -8); ed.previewText:SetPoint("RIGHT", 0, 0)
+  ed.previewText:SetPoint("TOPLEFT", ed.pvBoard, "BOTTOMLEFT", 2, -8); ed.previewText:SetPoint("RIGHT", 0, 0)
   ed.previewText:SetSpacing(3)
   ed.previewText:SetMaxLines(8)
 
@@ -1288,7 +1333,7 @@ function V.EditorPreview()
     start = f.kind == "season" and ns.Points.SeasonStart() or f.start, finish = f.finish, status = "planned",
   }
   local c = ed.card
-  c.icon:SetTexture(E.Icon(pv))
+  c.icon:Set(pv.start or U.Now())   -- (1.4.x: a date tag since the notices; SetTexture stopped the preview)
   c.name:SetText(name)
   c.meta:SetText(table.concat({ ns.Modules.TypeName(pv.type), kindText(pv.kind), groupText(pv), whenText(pv) }, " · "))
   W.SetLabel(c.action, L.SIGN_ON)

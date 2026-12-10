@@ -439,7 +439,7 @@ end
 
 local function canShowNow()
   if InCombatLockdown and InCombatLockdown() then return false end
-  if UnitAffectingCombat and UnitAffectingCombat("player") then return false end
+  if core.U.InCombat() then return false end
   return true
 end
 

@@ -31,8 +31,6 @@ local function store()
   return c
 end
 
-local function count(t) local n = 0; for _ in pairs(t or {}) do n = n + 1 end; return n end
-
 local function remember(kind, x)
   if core.demo then return end
   store()[kind][x.id] = x

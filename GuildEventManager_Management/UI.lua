@@ -74,7 +74,7 @@ local function buildMembers(p)
   p.scroll:SetPoint("TOPLEFT", 0, -64); p.scroll:SetPoint("BOTTOMRIGHT", 0, 150)
   p.rows = W.Pool(p.scroll.content, row)
   -- the file of the picked member (leadership)
-  p.file = W.Box(p, 10, 140, "panel2")
+  p.file = (GuildEventManagerAPI.core.UI.Paper or function(x) return x end)(W.Box(p, 10, 140, "panel2"))
   p.file:SetPoint("BOTTOMLEFT", 0, 0); p.file:SetPoint("BOTTOMRIGHT", 0, 0)
   local fb = p.file
   fb.title = W.Text(fb, 12, "title"); fb.title:SetPoint("TOPLEFT", 10, -8)

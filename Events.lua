@@ -610,12 +610,6 @@ function E.SetSignup(e, opts)
   return true
 end
 
--- API 1: plain yes / no (used by the offline tests)
-function E.SignUp(e, on)
-  local cur = E.Signup(e)
-  return E.SetSignup(e, { st = on and "in" or "out", c = cur and cur.c, f = cur and cur.f })
-end
-
 ---------------------------------------------------------------------------
 -- Invite with one click: everyone signed up with yes or late who is online
 -- and not in the group yet; a party turns into a raid once more than five

@@ -68,6 +68,44 @@ function MM.Create()
   MM.icon = DBI
   MM.obj = obj
   MM.UpdateDot()
+  MM.UpdateCrest()
+end
+
+-- 1.4.x: the button shows the guild's own emblem on a small shield (as in the
+-- window header); without a tabard it keeps the addon's banner logo
+function MM.UpdateCrest()
+  local DBI = MM.icon
+  local btn = DBI and DBI.GetMinimapButton and DBI:GetMinimapButton(NAME)
+  if not btn or not btn.icon then return end
+  if not btn.gemFill then
+    local W = ns.W
+    btn.gemFill = btn:CreateTexture(nil, "ARTWORK", nil, 1); btn.gemFill:SetTexture(W.Icon("shield_fill"))
+    btn.gemEmblem = btn:CreateTexture(nil, "ARTWORK", nil, 2)
+    btn.gemRim = btn:CreateTexture(nil, "ARTWORK", nil, 3); btn.gemRim:SetTexture(W.Icon("shield_rim"))
+    btn.gemFill:SetSize(20, 20); btn.gemRim:SetSize(20, 20); btn.gemEmblem:SetSize(11, 11)
+    for _, t in ipairs({ btn.gemFill, btn.gemRim }) do t:SetPoint("CENTER", btn.icon, "CENTER", 0, 0) end
+    btn.gemEmblem:SetPoint("CENTER", btn.icon, "CENTER", 0, 0.5)
+    btn.gemDot = btn:CreateTexture(nil, "OVERLAY", nil, 7); btn.gemDot:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    btn.gemDot:SetSize(7, 7); btn.gemDot:SetPoint("CENTER", btn.icon, "TOPRIGHT", -2, -2); btn.gemDot:SetVertexColor(0.9, 0.12, 0.08)
+    local hide = CreateFrame("Frame", nil, btn); hide:Hide()
+    btn.gemBg = hide:CreateTexture(); btn.gemBo = hide:CreateTexture()
+  end
+  local t = G.InGuild() and ns.Tabard and ns.Tabard.Read()
+  local ok = false
+  if t and t.bg and SetLargeGuildTabardTextures then
+    ok = pcall(SetLargeGuildTabardTextures, "player", btn.gemEmblem, btn.gemBg, btn.gemBo)
+    local c = t.bg
+    btn.gemFill:SetVertexColor(math.min(1, c[1] * 1.3 + 0.08), math.min(1, c[2] * 1.3 + 0.08), math.min(1, c[3] * 1.3 + 0.08))
+  end
+  MM.crestOn = ok
+  btn.gemFill:SetShown(ok); btn.gemEmblem:SetShown(ok); btn.gemRim:SetShown(ok)
+  btn.icon:SetAlpha(ok and 0 or 1)
+  btn.gemDot:SetShown(ok and (ns.Notices and ns.Notices.Unread() or 0) > 0)
+end
+do
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("PLAYER_GUILD_UPDATE"); ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+  ev:SetScript("OnEvent", function() if MM.created then ns.Schedule("gemMinimapCrest", 2, function() ns.SafeCall("minimapCrest", MM.UpdateCrest) end) end end)
 end
 
 -- red dot on the minimap button while notices are unread (1.0)
@@ -75,6 +113,7 @@ function MM.UpdateDot()
   if not MM.obj then return end
   local want = (ns.Notices and ns.Notices.Unread() or 0) > 0 and ICON_DOT or ICON
   if MM.obj.icon ~= want then MM.obj.icon = want end
+  if MM.crestOn then MM.UpdateCrest() end
 end
 ns.On("NOTICE", function() ns.SafeCall("minimapDot", MM.UpdateDot) end)
 ns.On("WINDOW_OPENED", function() ns.Schedule("gemMinimapDot", 1, function() ns.SafeCall("minimapDot", MM.UpdateDot) end) end)

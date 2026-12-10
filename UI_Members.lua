@@ -21,32 +21,6 @@ local function seen(days)
   return L.MB_DAYS:format(math.floor(days))
 end
 
-local function rankText(key)
-  local r = G.roster[key]
-  local x = S.MemberRank(key)
-  local t = x and x.name or (r and G.rankNames[r.rankIndex]) or ""
-  if x and x.virt and r then t = t .. " |cff9a8a7a(" .. (G.rankNames[r.rankIndex] or "") .. ")|r" end
-  local tags = {}
-  if r then for _, f in ipairs(S.FuncsOfRank(r.rankIndex)) do tags[#tags + 1] = S.Tag(f) end end
-  local function classes(n)
-    local cs = {}
-    for _, c in ipairs(n.cls or {}) do cs[#cs + 1] = S.ClassName(c) end
-    return #cs > 0 and (" " .. table.concat(cs, ", ")) or ""
-  end
-  for _, n in ipairs(S.PostsOf(key)) do
-    if n.kind ~= "gm" and n.kind ~= "off" and n.kind ~= "member" then
-      local f = (n.kind == "raid" and S.Func("raid")) or (n.kind == "cls" and S.Func("cls")) or nil
-      local col = f and f.col or "ff805c"
-      tags[#tags + 1] = "|cff" .. col .. "[" .. S.KindName(n) .. (n.kind == "cls" and classes(n) or "") .. "]|r"
-    end
-    for _, d in ipairs(n.duties or {}) do
-      local lb = S.DutyLabel(d)
-      if lb then tags[#tags + 1] = "|cff" .. S.DutyCol(d) .. "[" .. lb .. (d == "cls" and classes(n) or "") .. "]|r" end
-    end
-  end
-  return t .. (#tags > 0 and ("  " .. table.concat(tags, " ")) or "")
-end
-
 local function persons(lead)
   local seenM, out, chars = {}, {}, 0
   for key in pairs(G.roster) do
@@ -82,6 +56,12 @@ local function layout(width, frame, cells, lead)
         fs:ClearAllPoints()
         if fs.Set and fs.items then fs:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -3) else fs:SetPoint("LEFT", frame, "LEFT", x, 0) end
         fs:SetWidth(cw)
+        -- 1.4.x: a fine ink line between the columns
+        if frame.vl and i > 1 then
+          local l = frame.vl[i]
+          if not l then l = frame:CreateTexture(nil, "ARTWORK"); l:SetWidth(1); l:SetColorTexture(0.42, 0.27, 0.12, 0.35); frame.vl[i] = l end
+          l:ClearAllPoints(); l:SetPoint("TOPLEFT", frame, "TOPLEFT", x - 4, 0); l:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x - 4, 0); l:Show()
+        end
         x = x + cw + 6
       end
     end
@@ -149,9 +129,12 @@ local function build(p)
     prev = b
   end
   p.count = W.Text(p, 10, "muted"); p.count:SetPoint("TOPRIGHT", 0, -4)
-  p.head = CreateFrame("Frame", nil, p)
+  -- 1.4.x: the member list on a sheet of parchment
+  p.sheet = UI.Paper(CreateFrame("Frame", nil, p, "BackdropTemplate"), 10)
+  p.sheet:SetPoint("TOPLEFT", p.search, "BOTTOMLEFT", 0, -6); p.sheet:SetPoint("BOTTOMRIGHT", 0, 14)
+  p.head = CreateFrame("Frame", nil, p.sheet)
   p.head:SetHeight(20)
-  p.head:SetPoint("TOPLEFT", p.search, "BOTTOMLEFT", 0, -8); p.head:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+  p.head:SetPoint("TOPLEFT", p.sheet, "TOPLEFT", 10, -8); p.head:SetPoint("RIGHT", p.sheet, "RIGHT", -10, 0)
   local line = p.head:CreateTexture(nil, "ARTWORK"); line:SetHeight(1)
   line:SetPoint("BOTTOMLEFT", 0, 0); line:SetPoint("BOTTOMRIGHT", 0, 0)
   line:SetColorTexture(th.title[1], th.title[2], th.title[3], 0.5)
@@ -159,9 +142,9 @@ local function build(p)
   for i, c in ipairs(COLS) do
     if c[2] then local h = W.Text(p.head, 10, "title"); h:SetText(L[c[2]]); p.heads[i] = h end
   end
-  p.note = W.Text(p, 9, "muted"); p.note:SetPoint("BOTTOMLEFT", 0, 0); p.note:SetPoint("RIGHT", p, "RIGHT", 0, 0); p.note:SetJustifyH("LEFT")
-  p.list = W.Scroll(p)
-  p.list:SetPoint("TOPLEFT", p.head, "BOTTOMLEFT", 0, -2); p.list:SetPoint("BOTTOMRIGHT", 0, 16)
+  p.note = W.Text(p, 9, "muted"); p.note:SetPoint("BOTTOMLEFT", 0, -2); p.note:SetPoint("RIGHT", p, "RIGHT", 0, 0); p.note:SetJustifyH("LEFT")
+  p.list = W.Scroll(p.sheet)
+  p.list:SetPoint("TOPLEFT", p.head, "BOTTOMLEFT", 0, -2); p.list:SetPoint("BOTTOMRIGHT", p.sheet, "BOTTOMRIGHT", -10, 8)
   p.rows = W.Pool(p.list.content, function(parent)
     local r = CreateFrame("Button", nil, parent)
     r:SetHeight(ROW)
@@ -175,7 +158,7 @@ local function build(p)
     r.pm:SetScript("OnClick", function(self) local k = self:GetParent().key; if k then p.open[k] = not p.open[k]; ns.UI.Refresh() end end)
     r.cells[1] = r.pm
     for i = 2, #COLS do
-      local fs = W.Text(r, 10, "text"); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+      local fs = W.Text(r, 11, "text"); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
       r.cells[i] = fs
     end
     r.cells[3] = W.Badges(r)
@@ -199,6 +182,9 @@ local function build(p)
     local r = CreateFrame("Frame", nil, parent)
     r:SetHeight(SUB)
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints(); r.bg:SetColorTexture(0, 0, 0, 0.25)
+    r.vl = {}
+    r.sep = r:CreateTexture(nil, "ARTWORK"); r.sep:SetHeight(1); r.sep:SetPoint("BOTTOMLEFT"); r.sep:SetPoint("BOTTOMRIGHT")
+    r.sep:SetColorTexture(0.42, 0.27, 0.12, 0.4)
     r.cells = {}
     for i = 2, #COLS do
       local fs = W.Text(r, 10, "text"); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
@@ -249,7 +235,7 @@ local function refresh(p)
     local r = p.rows:Get(i)
     r.key, r.ext, r.hasTw = x.main, x.ext, #x.twinks > 0
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", p.list.content, "RIGHT", 0, 0)
-    r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0)
+    r.bg:SetColorTexture(0.45, 0.28, 0.08, (i % 2 == 0) and 0.09 or 0)
     layout(w, r, r.cells, lead)
     r.pm:SetShown(#x.twinks > 0)
     r.pm.t:SetText(p.open[x.main] and "-" or "+")

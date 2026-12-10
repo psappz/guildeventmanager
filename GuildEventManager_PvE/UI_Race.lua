@@ -229,7 +229,7 @@ local WCOLS = { { "raid", 150 }, { "day", 90 }, { "mode", 70 }, { "state", 80 },
 local BCOLS = { { "boss", 150 }, { "app", 60 }, { "fight", 60 }, { "tries", 55 }, { "deaths", 45 }, { "dps", 70 }, { "top", 130 }, { "cmp", 70 }, { "diff", 90 } }
 
 local function table_(p, cols, y, h)
-  local box = W.Box(p, 10, 10, "panel2")
+  local box = UI.Paper(W.Box(p, 10, 10, "panel2"))   -- 1.4.x: parchment
   box:SetPoint("TOPLEFT", 0, y); box:SetPoint("RIGHT", 0, 0)
   if h then box:SetHeight(h) end
   local x = 8

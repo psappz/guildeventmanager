@@ -45,7 +45,7 @@ local function lightBehind(fs)
   local f = fs:GetParent()
   for _ = 1, 12 do
     if not f then return false end
-    if f.GetBackdropColor then
+    if f.GetBackdropColor and not f.gemSeeThrough then   -- 1.4.x: small controls (check boxes) don't count as the card
       local ok, r, g, b, a = pcall(f.GetBackdropColor, f)
       if ok and r and (a or 1) > 0.5 then return lum(r, g, b) > 0.5 end
     end
@@ -57,7 +57,7 @@ end
 local function darken(r, g, b)
   local l = lum(r, g, b)
   if l <= 0.4 then return r, g, b end
-  local k = 0.24 / l
+  local k = 0.15 / l   -- 1.4.x: a stronger ink (0.24 looked faded on parchment)
   return r * k, g * k, b * k
 end
 W.Darken = darken
@@ -128,7 +128,8 @@ end
 
 local function readable(fs)
   local setText, setColor, setFmt = fs.SetText, fs.SetTextColor, fs.SetFormattedText
-  local function on() return T.Current().key == "alliance" and lightBehind(fs) end
+  -- 1.4.x: for both factions – the Horde has light parchment boxes now too
+  local function on() return lightBehind(fs) end
   fs.SetText = function(self, t)
     if type(t) == "string" and t:find("|c", 1, true) and on() then
       t = t:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. fixHex(hex) end)
@@ -228,6 +229,19 @@ function W.Button(parent, text, primary, h)
   end)
   b:SetScript("OnDisable", function(self) self:SetAlpha(0.45) end)
   b:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
+  -- 1.4.x: on parchment a plain button (and every dropdown) is a light cream field
+  -- with a brown rim and dark ink – in both factions (the dark Horde boxes had little contrast)
+  if not primary then
+    local function paper()
+      if not lightBehind(b) then return end
+      bg = { 0.93, 0.88, 0.76, 1 }; border = { 0.45, 0.32, 0.18, 0.85 }
+      b:SetBackdropColor(bg[1], bg[2], bg[3], 1); b:SetBackdropBorderColor(border[1], border[2], border[3], border[4])
+      fs:SetTextColor(0.20, 0.12, 0.05)
+      b.onPaper = true
+    end
+    b:HookScript("OnShow", paper)
+    if C_Timer and C_Timer.After then C_Timer.After(0, paper) end
+  end
   return b
 end
 
@@ -397,6 +411,26 @@ function W.Edit(parent, w, h, multi)
   if multi then e:SetMultiLine(true) end
   e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   if not multi then e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end) end
+  -- 1.4.x: on parchment a field is written on a line of ink (no grey box)
+  e.ink = e:CreateTexture(nil, "BORDER"); e.ink:SetHeight(1); e.ink:SetPoint("BOTTOMLEFT", 2, 1); e.ink:SetPoint("BOTTOMRIGHT", -2, 1)
+  e.ink:SetColorTexture(0.30, 0.20, 0.10, 0.75); e.ink:Hide()
+  local function paper()
+    if not lightBehind(e) then
+      e.onPaper = false; e.ink:Hide()
+      e:SetBackdropColor(0, 0, 0, 0.25); local l = th.line; e:SetBackdropBorderColor(l[1], l[2], l[3], l[4] or 1)
+      e:SetTextColor(th.text[1], th.text[2], th.text[3])
+      return
+    end
+    e.onPaper = true; e.ink:Show()
+    e:SetBackdropColor(1, 0.985, 0.93, 0.55)          -- light cream field, a thin brown rim, dark ink
+    e:SetBackdropBorderColor(0.45, 0.32, 0.18, 0.55)
+    e:SetTextColor(0.18, 0.11, 0.05)
+  end
+  e:HookScript("OnShow", paper)
+  -- a field built on a page that is already open gets no OnShow: check once it sits in its place
+  if C_Timer and C_Timer.After then C_Timer.After(0, paper) end
+  e:HookScript("OnEditFocusGained", function(self) if self.onPaper then self.ink:SetColorTexture(0.55, 0.30, 0.05, 1); self.ink:SetHeight(2) end end)
+  e:HookScript("OnEditFocusLost", function(self) if self.onPaper then self.ink:SetColorTexture(0.30, 0.20, 0.10, 0.75); self.ink:SetHeight(1) end end)
   return e
 end
 
@@ -404,10 +438,14 @@ function W.Check(parent, label, onClick)
   local th = W.C()
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   b:SetSize(14, 14)
-  paint(b, { 0, 0, 0, 0.25 }, th.line)
+  -- 1.4.x: a small brass-rimmed box with the game's own check mark
+  paint(b, { 0.07, 0.05, 0.04, 0.9 }, { 0.78, 0.62, 0.30, 1 })
+  b.gemSeeThrough = true   -- its label inks on parchment like any other text
+  b.shine = b:CreateTexture(nil, "ARTWORK"); b.shine:SetPoint("TOPLEFT", 1, -1); b.shine:SetPoint("TOPRIGHT", -1, -1); b.shine:SetHeight(5)
+  b.shine:SetColorTexture(1, 0.9, 0.6, 0.12)
   b.mark = b:CreateTexture(nil, "OVERLAY")
-  b.mark:SetPoint("TOPLEFT", 3, -3); b.mark:SetPoint("BOTTOMRIGHT", -3, 3)
-  b.mark:SetColorTexture(th.title[1], th.title[2], th.title[3], 1)
+  b.mark:SetSize(20, 20); b.mark:SetPoint("CENTER", 1, 1)
+  b.mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
   b.text = W.Text(b, 11)
   b.text:SetPoint("LEFT", b, "RIGHT", 6, 0)
   b.text:SetText(label or "")
@@ -434,11 +472,24 @@ function W.Scroll(parent)
     local v = math.min(max, math.max(0, self:GetVerticalScroll() - delta * 40))
     self:SetVerticalScroll(v)
   end)
-  s:SetScript("OnSizeChanged", function(self, w) c:SetWidth(w) end)
+  s:SetScript("OnSizeChanged", function(self, w) c:SetWidth(w); self:UpdateThumb() end)
+  -- 1.4.x: a slim leather-brown thumb on the right shows where you are (only when there is more)
+  s.thumb = s:CreateTexture(nil, "OVERLAY", nil, 7); s.thumb:SetWidth(3); s.thumb:SetColorTexture(0.78, 0.60, 0.30, 0.55); s.thumb:Hide()
+  function s:UpdateThumb()
+    local vh, ch = self:GetHeight() or 0, c:GetHeight() or 0
+    if vh <= 0 or ch <= vh + 2 then self.thumb:Hide() return end
+    local th = math.max(18, vh * vh / ch)
+    local pos = (self:GetVerticalScroll() or 0) / (ch - vh)
+    self.thumb:SetHeight(th); self.thumb:ClearAllPoints()
+    self.thumb:SetPoint("TOPRIGHT", self, "TOPRIGHT", 3, -(vh - th) * math.min(1, math.max(0, pos)))
+    self.thumb:Show()
+  end
+  s:HookScript("OnVerticalScroll", function(self) self:UpdateThumb() end)
   function s:SetContentHeight(h)
     c:SetHeight(math.max(1, h))
     local max = math.max(0, h - (self:GetHeight() or 0))
     if (self:GetVerticalScroll() or 0) > max then self:SetVerticalScroll(max) end
+    self:UpdateThumb()
   end
   return s
 end
@@ -468,6 +519,9 @@ function W.Dropdown(parent, width, getOptions, getValue, onSelect)
   local arrow = W.Text(b, 9, "muted")
   arrow:SetPoint("RIGHT", -6, 0)
   arrow:SetText("v")
+  b.arrow = arrow
+  b:HookScript("OnShow", function() if b.onPaper then arrow:SetTextColor(0.36, 0.24, 0.12) end end)
+  if C_Timer and C_Timer.After then C_Timer.After(0.05, function() if b.onPaper then arrow:SetTextColor(0.36, 0.24, 0.12) end end) end
   function b:Refresh()
     local v = getValue()
     for _, o in ipairs(getOptions()) do if o[1] == v then self.label:SetText(o[2]); return end end
@@ -599,6 +653,13 @@ local function getLevel(depth)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:SetFrameLevel(10 + depth * 5)
   f:SetBackdropColor(0.08, 0.06, 0.05, 0.98)
+  -- 1.4.x: dark leather with a gold rim (like the side bar)
+  f:SetBackdropBorderColor(0.62, 0.48, 0.24, 1)
+  if ns.UI and ns.UI.Material then
+    f.leather = f:CreateTexture(nil, "BACKGROUND", nil, 1); f.leather:SetPoint("TOPLEFT", 1, -1); f.leather:SetPoint("BOTTOMRIGHT", -1, 1)
+    ns.UI.Material(f.leather, "leather", "side")
+    f.dim = f:CreateTexture(nil, "BACKGROUND", nil, 7); f.dim:SetPoint("TOPLEFT", 1, -1); f.dim:SetPoint("BOTTOMRIGHT", -1, 1); f.dim:SetColorTexture(0.05, 0.035, 0.025, 0.45)
+  end
   f:EnableMouse(true)
   f.rows = {}
   f:Hide()
