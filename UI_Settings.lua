@@ -176,6 +176,19 @@ local function build(p)
   p.silent:SetPoint("TOPLEFT", p.minimap, "BOTTOMLEFT", 0, -8)
   p.notify = W.Check(right, L.SET_NOTIFY, function(self, on) ns.db.notify = on end)
   p.notify:SetPoint("TOPLEFT", p.silent, "BOTTOMLEFT", 0, -8)
+  -- 1.4.3: taking part in PvP and raids (per character)
+  local function partOpts() return { { "on", L.PART_ON }, { "quiet", L.PART_QUIET }, { "off", L.PART_OFF } } end
+  local function partRow(area, label, anchor)
+    local l = W.Text(right, 10, "muted"); l:SetText(label)
+    l:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -18)
+    local d = W.Dropdown(right, 110, partOpts, function() return ns.Part.Mine(area) end, function(v) ns.Part.Set(area, v) end)
+    d:SetPoint("LEFT", l, "LEFT", 96, 0)
+    local h = W.Text(right, 9, "muted"); h:SetPoint("LEFT", d, "RIGHT", 8, 0); h:SetPoint("RIGHT", right, "RIGHT", -4, 0)
+    h:SetJustifyH("LEFT"); h:SetWordWrap(true); if h.SetMaxLines then h:SetMaxLines(2) end
+    return { l = l, d = d, h = h, area = area }
+  end
+  p.partPvp = partRow("pvp", L.PART_PVP, p.notify)
+  p.partPve = partRow("pve", L.PART_PVE, p.partPvp.l)
 
   -- bottom right: switch the addon off (guild master, while active)
   p.offLink = CreateFrame("Button", nil, p)
@@ -266,6 +279,14 @@ local function refresh(p)
   p.minimap:SetChecked(not ns.db.minimap.hide)
   p.silent:SetChecked(ns.db.silent)
   p.notify:SetChecked(ns.db.notify ~= false)
+  for _, row in ipairs({ p.partPvp, p.partPve }) do
+    local has = ns.Modules.Installed(row.area) and not ns.demo
+    row.l:SetShown(has); row.d:SetShown(has); row.h:SetShown(has)
+    if has then
+      row.d:Refresh()
+      row.h:SetText(L["PART_HINT_" .. row.area:upper() .. "_" .. ns.Part.Mine(row.area):upper()] or "")
+    end
+  end
 end
 
 UI.RegisterView("settings", {

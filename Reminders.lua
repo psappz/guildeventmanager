@@ -40,7 +40,7 @@ function R.Tick()
   for _, e in pairs(store and store.events or {}) do
     if e.status == "planned" and (e.start or 0) > now then
       local s = E.Status(e)
-      if s and SIGNED[s] then
+      if s and SIGNED[s] and not (ns.Part and ns.Part.QuietEvent(e)) then
         for i, r in ipairs(R.For(e)) do
           local key = e.id .. ":" .. i
           if not done()[key] and now >= e.start - r.before then

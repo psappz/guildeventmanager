@@ -137,6 +137,7 @@ function Pts.AddSelf(pot, amt, why, extra)
   if amt > 0 then amt = math.min(amt, Pts.SELF_MAX) end
   if not selfAmtOk(amt, why) then return nil end
   if not ns.Comm.CanSend() then return nil end
+  if pot == "honor" and amt > 0 and why ~= "bounty" and ns.Part and ns.Part.Off("pvp") then return nil end
   local me = G.MyKey()
   local e = { id = U.NewId(), who = me, pot = pot, amt = amt, why = why, ts = U.Now(), by = me }
   for k, v in pairs(extra or {}) do if e[k] == nil then e[k] = v end end

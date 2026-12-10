@@ -2,7 +2,7 @@
 ## Title: GuildEventManager Management
 ## Notes: Guild management for GuildEventManager: member files for the guild leadership, activity of the last four weeks, promotion suggestions, voluntary details of every member.
 ## Author: psappz
-## Version: 1.4.2
+## Version: 1.4.3
 ## Dependencies: GuildEventManager
 ## LoadOnDemand: 1
 ## X-License: MIT

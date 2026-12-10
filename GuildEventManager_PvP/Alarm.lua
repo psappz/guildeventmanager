@@ -74,6 +74,7 @@ function P.WantedReasons(name)
 end
 
 local function quietHere()
+  if P.Quiet() then return true end   -- 1.4.3: quiet or not taking part
   local a = P.AlarmSettings()
   if not a.bg and IsInInstance then
     local ok, inst, kind = pcall(IsInInstance)
@@ -254,7 +255,7 @@ function P.CallGuild(info)
 end
 
 C.On("SIGHT", function(data, from)
-  if type(data) ~= "table" or type(data.n) ~= "string" or from == G.MyKey() then return end
+  if type(data) ~= "table" or type(data.n) ~= "string" or from == G.MyKey() or P.Quiet() then return end
   local name = data.n:sub(1, 40)
   local where = tostring(data.z or ""):sub(1, 40)
   local pos = (tonumber(data.x) and tonumber(data.y)) and string.format(" %d,%d", data.x * 100, data.y * 100) or ""

@@ -116,6 +116,7 @@ local function noteRecent(name) recent[key(name)] = { name = name, t = GetTime()
 P.NoteRecentEnemy = noteRecent
 
 local function commitDeath(name, src)
+  if P.Off() then return end   -- 1.4.3: no blood debts when not taking part
   if not name then core.Fire("PVP_DEATH", nil); return end
   local d = addDebt(name)
   d.src = src
@@ -222,6 +223,7 @@ function P.OnKill(name, kind, source)
     if #P.pendingKills < 30 then P.pendingKills[#P.pendingKills + 1] = { name = name, kind = kind, source = source, t = GetTime() } end
     return
   end
+  if P.Off() then return end   -- 1.4.3: not taking part in PvP
   core.Fire("PVP_KILL", name, kind or "none", source)
   -- 1.4.x: only open-world kills go into the honour book (kind says where the kill was)
   if (kind and kind ~= "none") or not P.OpenWorld() then return end
@@ -246,7 +248,7 @@ function P.OnKill(name, kind, source)
   local seen = name and P.SeenInfo and P.SeenInfo(name)
   local lv = seen and tonumber(seen.lv) or nil
   Pts.AddSelf("honor", r.kill, "kill", { note = victim, zone = zone, grp = P.GuildInGroup and P.GuildInGroup() or nil, lv = lv })
-  if not (core.db and core.db.pvpQuiet) then U.Print(L.PVP_KILL:format(r.kill, victim)) end
+  if not (core.db and core.db.pvpQuiet) and not P.Quiet() then U.Print(L.PVP_KILL:format(r.kill, victim)) end
 end
 
 local function sessionHK()
@@ -744,7 +746,7 @@ end
 local function flushRevenges()
   local list = revenges
   revenges = {}
-  if #list == 0 then return end
+  if #list == 0 or P.Quiet() then return end
   local mode = (core.db and core.db.pvpRevenge) or "chat"
   local text
   if #list == 1 then
@@ -841,7 +843,7 @@ end
 -- Hide the revenge lines of others in the guild chat (personal setting)
 if ChatFrame_AddMessageEventFilter then
   ChatFrame_AddMessageEventFilter("CHAT_MSG_GUILD", function(_, _, msg)
-    if core.db and core.db.pvpHideGuildChat and type(msg) == "string" and not secret(msg)
+    if ((core.db and core.db.pvpHideGuildChat) or P.Quiet()) and type(msg) == "string" and not secret(msg)
       and msg:sub(1, #P.CHAT_TAG) == P.CHAT_TAG then
       return true
     end

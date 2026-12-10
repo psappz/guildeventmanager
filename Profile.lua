@@ -165,7 +165,7 @@ function P.Hello()
   local evMax, lgMax = 0, 0
   for _, e in pairs(s.events) do evMax = math.max(evMax, e.upd or 0) end
   for _, e in pairs(s.ledger) do lgMax = math.max(lgMax, e.ts or 0) end
-  C.Send("HELLO", { pv = P.Get().v or 0, ev = evMax, lg = lgMax, ps = ns.Persons and ns.Persons.MaxV() or 0, vs = ns.Catalog and ns.Catalog.Versions() or nil })
+  C.Send("HELLO", { pv = P.Get().v or 0, ev = evMax, lg = lgMax, ps = ns.Persons and ns.Persons.MaxV() or 0, pt = ns.Part and ns.Part.MaxV() or 0, pa = ns.Part and ns.Part.Own() or nil, vs = ns.Catalog and ns.Catalog.Versions() or nil })
 end
 
 -- versions of the sender (API 7): everybody looks, an older client is told ours

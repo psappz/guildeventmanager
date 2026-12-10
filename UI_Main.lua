@@ -420,7 +420,7 @@ local function buildNav()
   for _, grp in ipairs(UI.GROUPS) do
     local list = {}
     for _, e in pairs(UI.entries) do
-      if e.group == grp and not e.hidden and #e.tabs > 0 then list[#list + 1] = e end
+      if e.group == grp and not e.hidden and #e.tabs > 0 and not (ns.Part and ns.Part.HidesEntry(e.id)) then list[#list + 1] = e end
     end
     table.sort(list, function(a, b) if a.order ~= b.order then return a.order < b.order end return a.id < b.id end)
     if #list > 0 then
@@ -842,6 +842,9 @@ local function applyPreview()
   for _, p in pairs(win.panels) do p:SetAlpha(on and 0.8 or 1) end
 end
 
+-- 1.4.3: the menu is laid out again (taking part changed)
+function UI.MarkNav() if win then win.navDirty = true end end
+
 function UI.Show(id)
   if ns.Demo then ns.Demo.SyncPreview(true) end
   win = win or buildWindow()
@@ -850,6 +853,7 @@ function UI.Show(id)
   if entry and UI.views[id] == nil then id = entry.last or entry.tabs[1] end
   id = id or win.current or "home"
   if not UI.views[id] then id = "home" end
+  if ns.Part and UI.entryOf[id] and ns.Part.HidesEntry(UI.entryOf[id]) then id = "home" end
   win.current = id
   local eid = UI.entryOf[id]
   if win.guide and eid ~= "settings" then win.guide:Hide() end

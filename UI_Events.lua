@@ -139,7 +139,9 @@ local function refreshList(p)
   local content = list.scroll.content
   local hidden = 0
   local function visible(e)
-    if list.showMuted or not ns.Catalog.Muted(e) or E.Status(e) then return true end
+    if E.Status(e) then return true end
+    if ns.Part and ns.Part.HiddenEvent(e) then return false end   -- 1.4.3: not taking part
+    if list.showMuted or not ns.Catalog.Muted(e) then return true end
     if E.IsOpen(e) then hidden = hidden + 1 end
     return false
   end

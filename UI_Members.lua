@@ -241,7 +241,9 @@ local function refresh(p)
     r.pm.t:SetText(p.open[x.main] and "-" or "+")
     local mr = G.roster[x.main]
     r.cells[2]:SetText(cname(x.main) .. (mr and mr.level and (" |cff9a8a7a" .. mr.level .. "|r") or ""))
-    local bh = r.cells[3]:Set(S.Badges(x.main, true), r.cells[3]:GetWidth())
+    local bl = S.Badges(x.main, true)
+    if ns.Part then for _, b in ipairs(ns.Part.Badges(x.main)) do bl[#bl + 1] = b end end   -- 1.4.3
+    local bh = r.cells[3]:Set(bl, r.cells[3]:GetWidth())
     local rh = math.max(ROW, bh + 6)
     r:SetHeight(rh)
     r.cells[4]:SetText(#x.twinks > 0 and tostring(#x.twinks) or "|cff9a8a7a-|r")
@@ -260,7 +262,9 @@ local function refresh(p)
         s.cells[2]:SetText("   |cff9a8a7a>|r " .. cname(k) .. (tr and tr.level and (" |cff9a8a7a" .. tr.level .. "|r") or ""))
         local tags = {}
         if tr then for _, fn in ipairs(S.FuncsOfRank(tr.rankIndex)) do tags[#tags + 1] = S.Tag(fn) end end
-        local sh = s.cells[3]:Set(S.Badges(k, false), s.cells[3]:GetWidth())
+        local sl = S.Badges(k, false)
+        if ns.Part then for _, b in ipairs(ns.Part.Badges(k)) do sl[#sl + 1] = b end end
+        local sh = s.cells[3]:Set(sl, s.cells[3]:GetWidth())
         s:SetHeight(math.max(SUB, sh + 4))
         s.cells[4]:SetText(""); s.cells[5]:SetText("")
         s.cells[6]:SetText(tr and seen(tr.online and 0 or tr.offDays) or "")

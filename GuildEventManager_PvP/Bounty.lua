@@ -361,6 +361,7 @@ end
 
 -- opts: { guild = true } for a guild bounty, mw = true for a Most Wanted, note = text (up to 200 characters)
 function P.PostBounty(name, amt, opts)
+  if P.Off() then U.Print(core.L.PART_SELF_OFF); return end   -- 1.4.3
   opts = opts or {}
   if not C.CanSend() then U.Print(core.L.NOT_ACTIVE); return end
   name = tostring(name or ""):match("^%s*(.-)%s*$")
@@ -479,7 +480,8 @@ P.ExpireBounties = expire
 ---------------------------------------------------------------------------
 -- guild keys of my party / raid (with me)
 local function groupKeys()
-  local set = { [G.MyKey()] = true }
+  local set = {}
+  if not P.Off() then set[G.MyKey()] = true end   -- 1.4.3
   local n = (GetNumGroupMembers and GetNumGroupMembers()) or 0
   if n > 0 then
     local raid = IsInRaid and IsInRaid()
@@ -487,7 +489,7 @@ local function groupKeys()
       local unit = raid and ("raid" .. i) or ("party" .. i)
       if U.UnitTrue(UnitExists, unit) then
         local k = G.UnitKey(unit)
-        if k then set[k] = true end
+        if k and not (core.Part and core.Part.IsOff(k, "pvp")) then set[k] = true end
       end
     end
   end
@@ -510,6 +512,7 @@ end
 -- more than SELF_MAX: several entries; only the first carries the flag
 -- (achievements count "won" entries)
 local function bookPlus(amt, extra)
+  if P.Off() then return nil end   -- 1.4.3: not taking part in PvP
   local first
   while amt > 0 do
     local part = math.min(amt, Pts.SELF_MAX)
@@ -851,7 +854,7 @@ C.On("BNTYSEEN", function(data, from)
   if not hit then return end
   -- members in the same zone get a short hint
   local z = zoneNow()
-  if data.i.z and data.i.z == z and (not lastZoneHint[data.k] or GetTime() - lastZoneHint[data.k] > 300) then
+  if data.i.z and data.i.z == z and not P.Quiet() and (not lastZoneHint[data.k] or GetTime() - lastZoneHint[data.k] > 300) then
     lastZoneHint[data.k] = GetTime()
     U.Print(U.Color(U.GOLD, L.PVP_BNT_NEARBY:format(G.Display(from), hit.target, data.i.sz ~= "" and data.i.sz or data.i.z)))
   end
@@ -1104,7 +1107,7 @@ local function testBounties(clear)
   end
   U.Print("GEM: 5 test bounties added (/gem bounty test clear removes them).")
   refreshUI()
-  P.ShowWanted(P.bounties.test1, "new", { sound = false })
+  P.ShowWanted(P.bounties.test1, "new", { sound = false, test = true })
 end
 
 local function bountyCmd(rest)

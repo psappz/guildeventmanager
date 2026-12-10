@@ -2,7 +2,7 @@
 ## Title: GuildEventManager Marketplace
 ## Notes: Guild marketplace for GuildEventManager: every recipe of the guild's professions (also the ones nobody knows) with materials, sources and a shopping selection, and the guild stock from the guild bank and bank characters.
 ## Author: psappz
-## Version: 1.4.2
+## Version: 1.4.3
 ## Dependencies: GuildEventManager
 ## OptionalDeps: AtlasLootClassic, QuestieDB, RecipeManager, Auctionator
 ## LoadOnDemand: 1

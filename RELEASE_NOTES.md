@@ -2,6 +2,15 @@
 
 Newest version first.
 
+## 1.4.3
+
+### Taking part: PvP and raids
+- **Every character chooses** in the settings (Personal) whether it takes part in PvP and in raids: **On** (as before), **Quiet** or **Off**.
+- **Quiet:** no messages, WANTED posters, sounds, alarms, sightings or reminders for that area. Own kills and points still count.
+- **Off:** does not take part. PvP: no kills, blood debts, drums or bounties are booked, no duel challenges, the PvP entry is hidden. Raids: raid events, invitations and reminders are gone, the Raids entry is hidden. Events already signed up for stay visible.
+- **The leadership sees it:** the member list shows "PvP off", "Raids quiet" and so on. Group shares of a bounty skip members who don't take part.
+- Shared with the guild; members who were offline get it from the leadership. A notice under the bell tells every character once that the choice exists.
+
 ## 1.4.2
 
 ### Fixes

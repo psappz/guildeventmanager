@@ -8,7 +8,7 @@
 ## Notes-itIT: Pianifica e gestisci gli eventi di gilda in WoW Forever: punti evento, onore di gilda, imprese di gilda e un punteggio totale per tutta la gilda.
 ## Notes-ptBR: Planeje e conduza eventos da guilda no WoW Forever: pontos de evento, honra da guilda, conquistas da guilda e uma pontuação total para a guilda inteira.
 ## Author: psappz
-## Version: 1.4.2
+## Version: 1.4.3
 ## IconTexture: Interface\AddOns\GuildEventManager\Media\gem_banner
 ## AddonCompartmentFunc: GuildEventManager_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: GuildEventManager_OnAddonCompartmentEnter
@@ -45,6 +45,7 @@ Locales\Look09.lua
 Locales\Setup10.lua
 Locales\Glory14.lua
 Locales\Banner14.lua
+Locales\Part143.lua
 Util.lua
 Perf.lua
 Family.lua
@@ -54,6 +55,7 @@ Comm.lua
 Modules.lua
 Profile.lua
 Persons.lua
+Part.lua
 Struct.lua
 Ranks.lua
 Points.lua

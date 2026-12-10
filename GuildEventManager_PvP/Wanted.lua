@@ -93,6 +93,7 @@ end
 
 -- kind: "new" | "done"
 function P.BountySound(kind)
+  if P.Quiet() then return end
   local s = P.WantedSettings()
   local mode = kind == "done" and s.sndDone or s.sndNew
   if allowed(mode) then P.PlaySound(kind == "done" and s.soundDone or s.soundNew) end
@@ -101,7 +102,7 @@ end
 -- the old signal (blood debt paid, alarm ...): drums for everyone now. In WoW
 -- Forever game sounds play only by FileDataID or SoundKitID, not by path.
 function P.PlaySignal()
-  if core.db and core.db.pvpMute then return end
+  if (core.db and core.db.pvpMute) or P.Quiet() then return end
   P.PlaySound(P.WantedSettings().soundNew)
 end
 
@@ -471,6 +472,11 @@ end
 -- kind: "new" | "done"; opts: { big, extra, sound, text }
 function P.ShowWanted(b, kind, opts)
   opts = opts or {}
+  -- 1.4.3: quiet or not taking part: no poster; an own win is still told in the chat
+  if P.Quiet() and not opts.test then
+    if opts.own and opts.text then U.Print(U.Color(U.GOLD, opts.text)) end
+    return false
+  end
   local s = P.WantedSettings()
   local mode = kind == "done" and s.doneMode or s.newMode
   if not allowed(mode) then
@@ -516,7 +522,7 @@ core.On("PVP_BOUNTY_WON", function(b, mine)
   local names = {}
   for _, k in ipairs(b.ws or { b.w }) do names[#names + 1] = G.Display(k) end
   if mine then
-    P.ShowWanted(b, "done", { big = true, extra = L.WNT_PLUS:format(b.myShare or 0, P.GPTag()), text = L.PVP_BNT_WON:format(b.myShare or 0, b.target, G.Display(b.by)) })
+    P.ShowWanted(b, "done", { big = true, own = true, extra = L.WNT_PLUS:format(b.myShare or 0, P.GPTag()), text = L.PVP_BNT_WON:format(b.myShare or 0, b.target, G.Display(b.by)) })
   else
     local text = L.PVP_BNT_COLLECTED:format(table.concat(names, ", "), P.BountyTotal(b), b.target)
     P.ShowWanted(b, "done", { text = text })
@@ -579,6 +585,7 @@ local function buildOffer()
 end
 
 function P.ShowDeathOffer(d)
+  if P.Quiet() then return end
   if not P.WantedSettings().offer or not d or not d.name then return end
   local min, max = P.BountyLimits()
   local amounts = { min, math.floor((min + max) / 2), max }
@@ -640,7 +647,7 @@ core.UI.AddSettingsPage("pvpwanted", {
     p.hint = W.Text(p, 10, "muted"); p.hint:SetPoint("TOPLEFT", 0, -206); p.hint:SetPoint("RIGHT", -10, 0); p.hint:SetSpacing(2)
     p.hint:SetText(L.WNT_S_HINT)
     p.test = W.Button(p, L.WNT_S_TEST, true, 22); p.test:SetPoint("TOPLEFT", p.hint, "BOTTOMLEFT", 0, -12)
-    p.test:SetScript("OnClick", function() P.ShowWanted(previewBounty(), "new", { sound = true }) end)
+    p.test:SetScript("OnClick", function() P.ShowWanted(previewBounty(), "new", { sound = true, test = true }) end)
     p.reset = W.Button(p, L.WNT_S_RESET, false, 22); p.reset:SetPoint("LEFT", p.test, "RIGHT", 8, 0)
     p.reset:SetScript("OnClick", P.ResetWantedPosition)
   end,
@@ -741,6 +748,6 @@ core.SlashExt.wanted = function(rest)
     openTuner()
     U.Print(("Live model: zoom %.2f, down %.2f"):format(ws.liveZoom or 0.9, ws.liveDown or 0.05))
   else
-    P.ShowWanted(previewBounty(), "new", { sound = false })
+    P.ShowWanted(previewBounty(), "new", { sound = false, test = true })
   end
 end

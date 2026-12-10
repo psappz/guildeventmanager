@@ -221,7 +221,13 @@ P.OLD_UNKNOWN = { ["an enemy"] = true, ["einen Gegner"] = true, ["un ennemi"] = 
 
 -- P.PlaySignal (drums) lives in Wanted.lua with the other sounds
 
+-- 1.4.3: the player's own choice (core Part): quiet = no messages, posters,
+-- sounds, alarms; off = does not take part (no PvP points either)
+function P.Quiet() return core.Part ~= nil and core.Part.Quiet("pvp") end
+function P.Off() return core.Part ~= nil and core.Part.Off("pvp") end
+
 function P.Notice(msg)
+  if P.Quiet() then return end
   U.Print(U.Color(U.GOLD, msg))
   if RaidNotice_AddMessage and RaidWarningFrame then
     pcall(RaidNotice_AddMessage, RaidWarningFrame, msg, { r = 1, g = 0.75, b = 0.2 })

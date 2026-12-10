@@ -82,11 +82,12 @@ C.On("DRUM", function(data, from)
   if not (d.x and d.y and d.map) then return end
   d.arrivals = 0
   d.ts = U.Now()   -- own clock: the arrival window starts on receipt
+  if P.Off() then return end   -- 1.4.3: not taking part
   P.drums[d.id] = d
   P.Notice(P.DrumText(d))
   P.PlaySignal()
   core.Fire("PVP_DRUM", d)
-  if not (core.db and core.db.pvpNoWaypoint) then P.SetWaypoint(d) end
+  if not (core.db and core.db.pvpNoWaypoint) and not P.Quiet() then P.SetWaypoint(d) end
   if core.UI then core.UI.Refresh() end
   P.TickSoon()
 end)

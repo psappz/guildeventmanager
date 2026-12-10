@@ -712,7 +712,7 @@ C.On("EVT", function(data, from)
     ns.Fire("EVENT_RESULTS", e, e.result)
     ns.SafeCall("contestResult", ns.Contest.AnnounceResult, e)
   end
-  local muted = ns.Catalog and ns.Catalog.Muted(e)
+  local muted = (ns.Catalog and ns.Catalog.Muted(e)) or (ns.Part and ns.Part.QuietEvent(e))
   if not old and not muted and E.IsOpen(e) and (U.Now() - (tonumber(e.created) or 0)) < 900 and ns.db.notify ~= false then
     U.Print(ns.L.EVT_NEW:format(T.Word("GUILD"), e.name, U.FormatTime(e.start)))
     pcall(PlaySound, SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959)
@@ -770,7 +770,7 @@ function E.Tick()
   for _, e in pairs(events()) do
     if e.status == "planned" and e.kind == "short" and not reminded[e.id] then
       local left = (e.start or 0) - now
-      if left > 0 and left <= 600 and (E.IsSigned(e) or E.CanManage(e)) then
+      if left > 0 and left <= 600 and (E.IsSigned(e) or E.CanManage(e)) and not (ns.Part and ns.Part.QuietEvent(e) and not E.CanManage(e)) then
         reminded[e.id] = true
         local msg = ns.L.EVT_REMINDER:format(e.name, math.ceil(left / 60))
         U.Print(U.Color(U.GOLD, msg))
@@ -832,6 +832,7 @@ end
 -- the member is reminded to say yes or no
 function E.NeedsAnswer(e, key)
   if ns.Catalog and ns.Catalog.Muted(e) then return false end   -- "not interested"
+  if ns.Part and ns.Part.QuietEvent(e) then return false end   -- 1.4.3: quiet or not taking part
   return E.Remind(e) and E.Unanswered(e, key)
 end
 -- own open invitations, soonest first

@@ -157,6 +157,8 @@ function P.Challenge(name, witness, stake)
   local b = name ~= "" and G.Resolve(name)
   if not b then U.Print(L.PVP_MAK_NOMEMBER:format(name ~= "" and name or "?")); return end
   if b == me then U.Print(L.PVP_MAK_SELF); return end
+  if P.Off() then U.Print(core.L.PART_SELF_OFF); return end
+  if core.Part and core.Part.IsOff(b, "pvp") then U.Print(core.L.PART_OTHER_OFF:format(G.Display(b))); return end
   if witness == "" then U.Print(L.PVP_MAK_NEEDWITNESS); return end
   local w = G.Resolve(witness)
   if not w then U.Print(L.PVP_MAK_NOMEMBER:format(witness)); return end
@@ -332,7 +334,9 @@ C.On("MAKG", function(data, from)
   local me = G.MyKey()
   if m.w == me then remember("maks", m) end
   if fresh and P.MakState(m) == "open" then
-    if m.b == me then
+    if m.b == me and P.Off() then
+      core.Schedule("gemMakOff" .. m.id, 1, function() P.Answer(m.id, false) end)   -- 1.4.3: not taking part
+    elseif m.b == me then
       P.PlaySignal()
       P.Notice(L.PVP_MAK_CHALLENGED:format(G.Display(m.a)) .. (m.stake and (" " .. L.PVP_MAK_STAKE:format(m.stake)) or ""))
       if W and W.Dialog then
@@ -343,7 +347,7 @@ C.On("MAKG", function(data, from)
     elseif m.w and m.w == me then
       P.PlaySignal()
       P.Notice(L.PVP_MAK_NAMED:format(G.Display(m.a), G.Display(m.b)))
-    else
+    elseif not P.Quiet() then
       U.Print(L.PVP_MAK_ANNOUNCE:format(G.Display(m.a), G.Display(m.b))
         .. (m.w and (" " .. L.PVP_MAK_WITNESS_LINE:format(G.Display(m.w))) or "")
         .. (m.stake and (" " .. L.PVP_MAK_STAKE:format(m.stake)) or ""))
@@ -525,7 +529,7 @@ C.On("OATH", function(data, from)
       ts = tonumber(d.ts) or U.Now(), wit = {}, state = "open" }
     if o.ts > U.Now() then o.ts = U.Now() end
     P.oaths[o.id] = o
-    if P.OathState(o) == "open" then
+    if P.OathState(o) == "open" and not P.Quiet() then
       U.Print(L.PVP_OATH_ANNOUNCE:format(G.Display(from), L["PVP_OATH_LVL" .. o.lvl], o.text))
     end
   end
