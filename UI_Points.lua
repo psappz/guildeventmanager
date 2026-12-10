@@ -137,7 +137,7 @@ local function build(p)
     r:EnableMouse(true)
     r:SetScript("OnEnter", function(self)
       if not self.full then return end
-      GameTooltip:SetOwner(self, "ANCHOR_CURSOR"); GameTooltip:SetText(self.full, 1, 1, 1, true); GameTooltip:Show()
+      GameTooltip:SetOwner(self, "ANCHOR_CURSOR"); GameTooltip:SetText(self.full, 1, 1, 1, 1, true); GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return r

@@ -261,7 +261,7 @@ function P.NewPoster(parent)
     local Lay, font, ink = self.lay, self.lay.font, self.lay.ink
     self.b = b
     local i = b.i or {}
-    setText(self.guild, font, 24, ink, (G.guildName or (GetGuildInfo and GetGuildInfo("player")) or ""):upper(), 250)
+    setText(self.guild, font, 24, ink, ((G.Name and G.Name()) or G.guildName or (GetGuildInfo and GetGuildInfo("player")) or ""):upper(), 250)
     setText(self.name, font, 23, ink, b.target, 260)
     setText(self.v1, font, 14, ink, i.r or "?", 78)
     setText(self.v2, font, 14, ink, i.cl or "?", 78)

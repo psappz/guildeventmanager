@@ -2,6 +2,15 @@
 
 Newest version first.
 
+## 1.4.2
+
+### Fixes
+- **Guild points:** pointing at a long line in the ledger caused a Lua error ("bad argument #5 to 'SetText'"). The full text now shows as a tooltip again.
+- **WANTED posters** show the name of your guild.
+
+### For screenshots
+- **Demo mode** (`/gem debug demo`, `/gem debug demo alliance`) seen as guild leader: a guild with a random name, 50 members with first and last names, 15 open bounties (one Most Wanted). Switching the faction reloads and starts the demo again. Nothing is sent or saved; `/gem debug demo off` or /reload ends it.
+
 ## 1.4.1
 
 ### A new look

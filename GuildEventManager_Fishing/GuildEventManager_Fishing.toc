@@ -2,7 +2,7 @@
 ## Title: GuildEventManager Fishing
 ## Notes: Fishing contests for GuildEventManager: guild scoring at the Stranglethorn Fishing Extravaganza, fishing PvP teams and Anglergeddon.
 ## Author: psappz
-## Version: 1.4.1
+## Version: 1.4.2
 ## Dependencies: GuildEventManager
 ## LoadOnDemand: 1
 ## X-License: MIT
