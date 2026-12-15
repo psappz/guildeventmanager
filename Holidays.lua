@@ -6,6 +6,8 @@ local ADDON, ns = ...
 -- before the start until the end of the holiday.
 --
 --   API.AddHoliday({ id, nameKey, from = { 12, 16 }, to = { 1, 2 }, lead = 14, icon })
+--     from/to may carry an hour of the realm: { 12, 15, 6 } starts at 06:00,
+--     { 1, 2, 6 } ends at 06:00 (1.4.4). Without an hour: from 00:00, until 23:59 of the day.
 --   API.Holiday(id) -> { id, name, start, finish, active, soon, days } (the current or next one)
 --   API.HolidayActive(id) -> bool
 local U, G = ns.U, ns.Guild
@@ -97,9 +99,11 @@ function H.Window(id, at)
   at = at or U.Now()
   local y = H.RealmNow()
   for _, yy in ipairs({ y - 1, y, y + 1 }) do
-    local s = H.RealmTime(yy, from[1], from[2], 0, 0)
+    local s = H.RealmTime(yy, from[1], from[2], tonumber(from[3]) or 0, 0)
     local endYear = (to[1] < from[1] or (to[1] == from[1] and to[2] < from[2])) and yy + 1 or yy
-    local f = H.RealmTime(endYear, to[1], to[2], 23, 59) + 59
+    local f
+    if tonumber(to[3]) then f = H.RealmTime(endYear, to[1], to[2], tonumber(to[3]), 0) - 1
+    else f = H.RealmTime(endYear, to[1], to[2], 23, 59) + 59 end
     if at <= f then return s, f end
   end
   return nil

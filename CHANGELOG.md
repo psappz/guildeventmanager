@@ -1,5 +1,12 @@
 # GuildEventManager
 
+## 1.4.4
+
+### Feast of Winter Veil on WoW Forever
+- **Dates as on WoW Forever:** Winter Veil runs from 15 December 06:00 to 2 January 06:00 realm time (the game's calendar). Before, GEM used the Classic dates (16 December to the end of 2 January), so the holiday page showed "starts in 1 day" while the feast was already on.
+- **Greench hunt as a group:** the Abominable Greench is a level 36 elite in the Alterac Mountains, so the event is a group, not a raid. The meeting point is filled in (Alterac Mountains, at the Strange Snowman) and the rules say where he roams and from which level.
+- **For module developers:** holidays may start and end at an hour (`from = { 12, 15, 6 }`).
+
 ## 1.4.3
 
 ### Taking part: PvP and raids

@@ -14,8 +14,9 @@ H.API = API
 H.L = API.L
 H.MOD = "holidays"
 
--- Winter Veil as in Classic (16.12.–2.1., realm time); the guild may move it
-API.AddHoliday({ id = "winterveil", nameKey = "HOL_WV", from = { 12, 16 }, to = { 1, 2 }, lead = 14,
+-- Winter Veil on WoW Forever: 15.12. 06:00 – 2.1. 06:00 realm time (client calendar,
+-- 1.60.1; Classic: 16.12.–2.1.); the guild may move it
+API.AddHoliday({ id = "winterveil", nameKey = "HOL_WV", from = { 12, 15, 6 }, to = { 1, 2, 6 }, lead = 14,
   icon = "Interface\\Icons\\INV_Holiday_Christmas_Present_01" })
 -- the holidays of this module, in calendar order from the start of the year (Festivals.lua adds more)
 H.HOLIDAYS = { "winterveil" }

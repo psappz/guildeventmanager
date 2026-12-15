@@ -525,8 +525,9 @@ local sduel = {
 
 local greench = {
   id = "hol_wv_greench", nameKey = "HOL_T_GREENCH", descKey = "HOL_T_GREENCH_D", icon = ICON_GREENCH, area = "pve",
-  kind = "short", group = "raid", remind = true, color = { 0.35, 0.7, 0.35 }, holiday = "winterveil",
-  settings = { { id = "meet", kind = "text", labelKey = "HOL_S_MEET", default = "" } },
+  -- 1.4.4: a level 36 elite in the Alterac Mountains: a group, no raid
+  kind = "short", group = "party", remind = true, color = { 0.35, 0.7, 0.35 }, holiday = "winterveil",
+  settings = { { id = "meet", kind = "text", labelKey = "HOL_S_MEET", default = L.HOL_GREENCH_MEET or "" } },
   reminders = { { before = 30 * 60, textKey = "HOL_REMIND_GREENCH", checklist = { "HOL_CL_GREENCH_REPAIR", "HOL_CL_GREENCH_GROUP" } } },
   rules = function(e)
     local s = API.EventSettings(e)
