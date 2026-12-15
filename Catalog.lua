@@ -63,7 +63,10 @@ function K.OwnVersion(id)
   return def.version and tostring(def.version) or nil
 end
 
--- A manager's client adds his installed add-on modules that the guild does not know yet.
+local parse   -- version parser (below)
+
+-- A manager's client adds his installed add-on modules that the guild does not know yet,
+-- and refreshes the entries of modules he runs in a newer release (1.4.6).
 function K.Sync()
   if ns.demo or not G.IsActivated() or not G.IsManager() then return end
   local known = K.List()
@@ -71,7 +74,15 @@ function K.Sync()
   for id, def in pairs(ns.Modules.modules) do
     -- 1.1: a bundled module the guild master switched off is not added again
     local off = ns.Bundled and ns.Bundled.Is(id) and not ns.Bundled.Enabled(id)
-    if not K.IsCore(id) and not known[id] and not off then add[id] = entryOf(def) end
+    if not K.IsCore(id) and not off then
+      if not known[id] then add[id] = entryOf(def)
+      else
+        -- 1.4.6: refresh the text when this client runs a newer release (before, an
+        -- entry stayed as the first manager wrote it, e.g. from a test build)
+        local mine, theirs = K.OwnVersion(id), known[id].v
+        if parse(mine) and (not parse(theirs) or K.Newer(mine, theirs)) then add[id] = entryOf(def) end
+      end
+    end
   end
   if not next(add) then return end
   ns.Profile.Update(function(p)
@@ -201,7 +212,7 @@ end)
 -- one notice per version ("please update via CurseForge"). Builds with a
 -- suffix (e.g. 0.9.0-dev, the developer's test builds) are never compared.
 ---------------------------------------------------------------------------
-local function parse(v)
+function parse(v)
   if type(v) ~= "string" or v:find("%-") or v:find("[^%d%.]") then return nil end
   local out = {}
   for n in v:gmatch("%d+") do out[#out + 1] = tonumber(n) end

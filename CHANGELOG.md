@@ -1,5 +1,13 @@
 # GuildEventManager
 
+## 1.4.6
+
+### Winter Veil: hat hunt and more
+- **New holiday event "Hat hunt" (PvE):** who loots the most Red and Green Winter Hats during Winter Veil? Every hat looted while the event runs counts (a won roll too), places 1–3 get GP. Runs until the end of the feast.
+- **Gift giving:** the reminder's checklist now says to pick up the new Forever gift under the tree.
+- **Probe:** `/gem probe` lists the holidays of the game's calendar (name, start, end), so GEM can take the dates from the game later.
+- **Module texts in the guild:** a manager running a newer release now refreshes a module's description in the guild's list. Before, it stayed as the first manager wrote it (the holiday module still promised racer duels).
+
 ## 1.4.5
 
 ### Snowball stockpile

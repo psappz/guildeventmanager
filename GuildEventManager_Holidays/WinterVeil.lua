@@ -7,6 +7,7 @@ local ADDON, H = ...
 --   hol_wv_sduel   snowball duels: same snowballs, set time, most throws at the opponent wins (area pvp)
 --   hol_wv_greench hunt for the Greench (area pve)
 --   hol_wv_hoard   snowball stockpile: the guild collects snowballs for the year (always on, 1.4.5)
+--   hol_wv_hats    hat hunt: Red and Green Winter Hats looted during the feast (area pve, 1.4.6)
 -- Snowball fight and duels are open all year since 1.4.5 (snowballs stay after the feast on Forever).
 local API = H.API
 if not API then return end
@@ -19,7 +20,8 @@ local ICON_SNOW = "Interface\\Icons\\INV_Ammo_Snowball"
 local ICON_SDUEL = "Interface\\Icons\\Spell_Frost_FrostBolt02"
 local ICON_GREENCH = "Interface\\Icons\\INV_Holiday_Christmas_Wreath_01"
 local ICON_HOARD = "Interface\\Icons\\INV_Misc_Bag_10_Blue"
-H.ICONS = { hol_wv_gifts = ICON_GIFT, hol_wv_santa = ICON_SANTA, hol_wv_snow = ICON_SNOW, hol_wv_sduel = ICON_SDUEL, hol_wv_greench = ICON_GREENCH, hol_wv_hoard = ICON_HOARD }
+local ICON_HATS = "Interface\\Icons\\INV_Helmet_67"
+H.ICONS = { hol_wv_gifts = ICON_GIFT, hol_wv_santa = ICON_SANTA, hol_wv_snow = ICON_SNOW, hol_wv_sduel = ICON_SDUEL, hol_wv_greench = ICON_GREENCH, hol_wv_hoard = ICON_HOARD, hol_wv_hats = ICON_HATS }
 
 local SNOWBALL = { [21343] = true }   -- spell "Snowball" (item 17202)
 local SNOWBALL_ITEM = 17202
@@ -445,7 +447,7 @@ local gifts = {
   id = "hol_wv_gifts", nameKey = "HOL_T_GIFTS", descKey = "HOL_T_GIFTS_D", icon = ICON_GIFT,
   kind = "short", group = "none", remind = true, color = { 0.8, 0.25, 0.25 }, holiday = "winterveil",
   settings = { { id = "meet", kind = "text", labelKey = "HOL_S_MEET", default = "" } },
-  reminders = { { before = 30 * 60, textKey = "HOL_REMIND_GIFTS", checklist = { "HOL_CL_GIFTS_BAG", "HOL_CL_GIFTS_OUTFIT" } } },
+  reminders = { { before = 30 * 60, textKey = "HOL_REMIND_GIFTS", checklist = { "HOL_CL_GIFTS_BAG", "HOL_CL_GIFTS_OUTFIT", "HOL_CL_GIFTS_FOREVER" } } },
   rules = function(e)
     local s = API.EventSettings(e)
     local where = (s.meet and s.meet ~= "") and s.meet or API.Word("HOL_TREE")
@@ -599,8 +601,38 @@ local hoard = {
   end,
 }
 
-H.TYPES = { gifts, santa, snow, sduel, greench, hoard }
-H.TYPE = { hol_wv_gifts = gifts, hol_wv_santa = santa, hol_wv_snow = snow, hol_wv_sduel = sduel, hol_wv_greench = greench, hol_wv_hoard = hoard }
+---------------------------------------------------------------------------
+-- Hat hunt (1.4.6): Red (21524) and Green (21525) Winter Hats, rare loot of
+-- dungeon bosses (and a very rare world drop) during the feast. Every hat
+-- looted while the event runs counts; won rolls are loot too.
+---------------------------------------------------------------------------
+local HATS = { [21524] = true, [21525] = true }
+API.OnGame("loot", function(x)
+  if not HATS[x.item] or x.pushed then return end
+  for _, e in ipairs(H.MyRunning("hol_wv_hats")) do API.AddScore(e, tonumber(x.qty) or 1) end
+end, MOD)
+
+local hats = {
+  id = "hol_wv_hats", nameKey = "HOL_T_HATS", descKey = "HOL_T_HATS_D", icon = ICON_HATS, area = "pve",
+  kind = "multiday", group = "none", remind = true, color = { 0.8, 0.3, 0.3 }, holiday = "winterveil",
+  settings = { num("gp1", "HOL_S_GP1", 30), num("gp2", "HOL_S_GP2", 20), num("gp3", "HOL_S_GP3", 10) },
+  contest = {
+    rank = "high", ties = "shared",
+    places = function(e) local s = API.EventSettings(e); return { tonumber(s.gp1) or 0, tonumber(s.gp2) or 0, tonumber(s.gp3) or 0 } end,
+    format = function(v) return L.HOL_HATS:format(v) end,
+  },
+  rules = function(e)
+    local s = API.EventSettings(e)
+    return {
+      { icon = "info", title = L.HOL_RT1_T, text = L.HOL_RT1 },
+      { icon = "check", title = L.HOL_RT2_T, text = L.HOL_RT2 },
+      { icon = "trophy", title = L.HOL_RT3_T, text = L.HOL_RT3:format(s.gp1 or 0, s.gp2 or 0, s.gp3 or 0) },
+    }
+  end,
+}
+
+H.TYPES = { gifts, santa, snow, sduel, greench, hoard, hats }
+H.TYPE = { hol_wv_gifts = gifts, hol_wv_santa = santa, hol_wv_snow = snow, hol_wv_sduel = sduel, hol_wv_greench = greench, hol_wv_hoard = hoard, hol_wv_hats = hats }
 
 -- presets for "new event": realm time on a day of the feast
 function H.NewFields(typeId)
@@ -608,7 +640,7 @@ function H.NewFields(typeId)
   if typeId == "hol_wv_gifts" then
     local t = wvDay(12, 25, 20, 0); if t < now then t = API.NextServerTime(nil, "20:00") end
     return { start = t, finish = t + 2 * 3600 }
-  elseif typeId == "hol_wv_hoard" then
+  elseif typeId == "hol_wv_hoard" or typeId == "hol_wv_hats" then
     local hol = API.Holiday("winterveil")
     local s = now + 300; s = s - s % 300
     return { start = s, finish = math.max(s + 86400, hol and hol.finish or s + 7 * 86400) }
@@ -696,6 +728,32 @@ API.AddProbe("holidays", function()
     out[#out + 1] = { "calendar events today", ok and tostring(n) or "error" }
   end
   out[#out + 1] = { "realm date", (function() local d = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime(); return d and (d.year .. "-" .. d.month .. "-" .. d.monthDay .. " " .. d.hour .. ":" .. d.minute) or "?" end)() }
+  -- 1.4.6: the game calendar's holidays (title, type, start, end) for the next months,
+  -- so GEM can later take the dates from the game instead of its own table
+  if C_Calendar and C_Calendar.GetDayEvent and C_Calendar.GetNumDayEvents then
+    local seen, n = {}, 0
+    local function tm(t)
+      if type(t) ~= "table" then return "?" end
+      return ("%04d-%02d-%02d %02d:%02d"):format(tonumber(t.year) or 0, tonumber(t.month) or 0, tonumber(t.monthDay) or 0, tonumber(t.hour) or 0, tonumber(t.minute) or 0)
+    end
+    for mo = 0, 2 do
+      for d = 1, 31 do
+        local ok, num = pcall(C_Calendar.GetNumDayEvents, mo, d)
+        for i = 1, (ok and tonumber(num) or 0) do
+          local ok2, ev = pcall(C_Calendar.GetDayEvent, mo, d, i)
+          if ok2 and type(ev) == "table" and n < 25 then
+            local key = tostring(ev.title) .. tm(ev.startTime)
+            if not seen[key] then
+              seen[key] = true; n = n + 1
+              out[#out + 1] = { "calendar " .. n, ("%s | %s | %s → %s | id %s"):format(tostring(ev.title), tostring(ev.calendarType),
+                tm(ev.startTime), tm(ev.endTime), tostring(ev.eventID)) }
+            end
+          end
+        end
+      end
+    end
+    if n == 0 then out[#out + 1] = { "calendar", "no events in the next months" } end
+  end
   out[#out + 1] = { "snowballs in bags", tostring(API.ItemCount(17202)) }
   local casts = H.Store().casts or {}
   local last = casts[#casts]
