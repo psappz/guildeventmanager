@@ -6,6 +6,8 @@ local ADDON, H = ...
 --   hol_wv_snow    snowball fight: snowballs at signed-up members count (area pvp)
 --   hol_wv_sduel   snowball duels: same snowballs, set time, most throws at the opponent wins (area pvp)
 --   hol_wv_greench hunt for the Greench (area pve)
+--   hol_wv_hoard   snowball stockpile: the guild collects snowballs for the year (always on, 1.4.5)
+-- Snowball fight and duels are open all year since 1.4.5 (snowballs stay after the feast on Forever).
 local API = H.API
 if not API then return end
 local L = H.L
@@ -16,9 +18,11 @@ local ICON_SANTA = "Interface\\Icons\\INV_Holiday_Christmas_Present_02"
 local ICON_SNOW = "Interface\\Icons\\INV_Ammo_Snowball"
 local ICON_SDUEL = "Interface\\Icons\\Spell_Frost_FrostBolt02"
 local ICON_GREENCH = "Interface\\Icons\\INV_Holiday_Christmas_Wreath_01"
-H.ICONS = { hol_wv_gifts = ICON_GIFT, hol_wv_santa = ICON_SANTA, hol_wv_snow = ICON_SNOW, hol_wv_sduel = ICON_SDUEL, hol_wv_greench = ICON_GREENCH }
+local ICON_HOARD = "Interface\\Icons\\INV_Misc_Bag_10_Blue"
+H.ICONS = { hol_wv_gifts = ICON_GIFT, hol_wv_santa = ICON_SANTA, hol_wv_snow = ICON_SNOW, hol_wv_sduel = ICON_SDUEL, hol_wv_greench = ICON_GREENCH, hol_wv_hoard = ICON_HOARD }
 
 local SNOWBALL = { [21343] = true }   -- spell "Snowball" (item 17202)
+local SNOWBALL_ITEM = 17202
 
 local function num(id, labelKey, default, max)
   return { id = id, kind = "number", labelKey = labelKey, default = default, min = 0, max = max or 500 }
@@ -472,7 +476,7 @@ local santa = {
 
 local snow = {
   id = "hol_wv_snow", nameKey = "HOL_T_SNOW", descKey = "HOL_T_SNOW_D", icon = ICON_SNOW, area = "pvp",
-  kind = "short", group = "none", remind = true, color = { 0.55, 0.75, 0.95 }, holiday = "winterveil",
+  kind = "short", group = "none", remind = true, color = { 0.55, 0.75, 0.95 },
   settings = {
     { id = "who", kind = "choice", labelKey = "HOL_S_WHO", default = "signed", options = { { "signed", "HOL_S_WHO_SIGNED" }, { "guild", "HOL_S_WHO_GUILD" } } },
     num("balls", "HOL_S_BALLS_FIGHT", 0, 500),
@@ -500,7 +504,7 @@ local snow = {
 
 local sduel = {
   id = "hol_wv_sduel", nameKey = "HOL_T_SDUEL", descKey = "HOL_T_SDUEL_D", icon = ICON_SDUEL, area = "pvp",
-  kind = "short", group = "none", remind = true, color = { 0.4, 0.6, 0.95 }, holiday = "winterveil",
+  kind = "short", group = "none", remind = true, color = { 0.4, 0.6, 0.95 },
   settings = { num("secs", "HOL_S_SECS", 60, 600), num("balls", "HOL_S_BALLS", 20, 200),
     { id = "meet", kind = "text", labelKey = "HOL_S_MEET", default = "" }, num("maxSame", "HOL_S_MAXSAME", 3, 20),
     num("gp1", "HOL_S_GP1", 30), num("gp2", "HOL_S_GP2", 20), num("gp3", "HOL_S_GP3", 10) },
@@ -539,8 +543,64 @@ local greench = {
   end,
 }
 
-H.TYPES = { gifts, santa, snow, sduel, greench }
-H.TYPE = { hol_wv_gifts = gifts, hol_wv_santa = santa, hol_wv_snow = snow, hol_wv_sduel = sduel, hol_wv_greench = greench }
+---------------------------------------------------------------------------
+-- Snowball stockpile (1.4.5): snowballs looted (snow piles, yetis) count in
+-- full; bought ones (a "you receive item" line) count as the leader set:
+-- not, half or in full. Mail and trade make no chat line and do not count.
+---------------------------------------------------------------------------
+local BUY = { none = 0, half = 0.5, full = 1 }
+function H.HoardAdd(e, qty, pushed)
+  local s = API.EventSettings(e)
+  local f = pushed and (BUY[s.buy or "none"] or 0) or 1
+  if f <= 0 or qty <= 0 then return 0 end
+  local st = H.Store()
+  st.hoardRest = st.hoardRest or {}
+  local v = qty * f + (st.hoardRest[e.id] or 0)
+  local whole = math.floor(v)
+  st.hoardRest[e.id] = v - whole
+  if whole > 0 then API.AddScore(e, whole) end
+  return whole
+end
+
+API.OnGame("loot", function(x)
+  if x.item ~= SNOWBALL_ITEM then return end
+  for _, e in ipairs(H.MyRunning("hol_wv_hoard")) do H.HoardAdd(e, tonumber(x.qty) or 1, x.pushed) end
+end, MOD)
+
+local hoard = {
+  id = "hol_wv_hoard", nameKey = "HOL_T_HOARD", descKey = "HOL_T_HOARD_D", icon = ICON_HOARD,
+  kind = "multiday", group = "none", remind = true, color = { 0.6, 0.8, 1 }, holiday = "winterveil",
+  settings = {
+    num("goal", "HOL_S_HOARD_GOAL", 5000, 100000), num("goalGP", "HOL_S_HOARD_GOALGP", 20),
+    { id = "buy", kind = "choice", labelKey = "HOL_S_HOARD_BUY", default = "none",
+      options = { { "none", "HOL_S_HOARD_BUY_NONE" }, { "half", "HOL_S_HOARD_BUY_HALF" }, { "full", "HOL_S_HOARD_BUY_FULL" } } },
+    num("gp1", "HOL_S_GP1", 30), num("gp2", "HOL_S_GP2", 20), num("gp3", "HOL_S_GP3", 10),
+    { id = "meet", kind = "text", labelKey = "HOL_S_MEET", default = L.HOL_HOARD_MEET or "" },
+  },
+  contest = {
+    rank = "high", ties = "shared",
+    places = function(e) local s = API.EventSettings(e); return { tonumber(s.gp1) or 0, tonumber(s.gp2) or 0, tonumber(s.gp3) or 0 } end,
+    format = function(v) return L.HOL_BALLS:format(v) end,
+    goal = { keep = true,
+      target = function(e) return tonumber(API.EventSettings(e).goal) end,
+      reward = function(e) return tonumber(API.EventSettings(e).goalGP) or 0 end },
+  },
+  reminders = { { before = 30 * 60, textKey = "HOL_REMIND_HOARD", checklist = { "HOL_CL_HOARD_BAGS", "HOL_CL_HOARD_BANK" } } },
+  rules = function(e)
+    local s = API.EventSettings(e)
+    local buy = s.buy == "full" and L.HOL_RH2_FULL or s.buy == "half" and L.HOL_RH2_HALF or L.HOL_RH2_NONE
+    return {
+      { icon = "info", title = L.HOL_RH1_T, text = L.HOL_RH1:format((s.meet and s.meet ~= "") and s.meet or (L.HOL_HOARD_MEET or "")) },
+      { icon = "check", title = L.HOL_RH2_T, text = buy },
+      { icon = "group", title = L.HOL_RH3_T, text = L.HOL_RH3:format(tonumber(s.goal) or 0, tonumber(s.goalGP) or 0) },
+      { icon = "trophy", title = L.HOL_RH4_T, text = L.HOL_RH4:format(s.gp1 or 0, s.gp2 or 0, s.gp3 or 0) },
+      { icon = "warning", title = L.HOL_RH5_T, text = L.HOL_RH5 },
+    }
+  end,
+}
+
+H.TYPES = { gifts, santa, snow, sduel, greench, hoard }
+H.TYPE = { hol_wv_gifts = gifts, hol_wv_santa = santa, hol_wv_snow = snow, hol_wv_sduel = sduel, hol_wv_greench = greench, hol_wv_hoard = hoard }
 
 -- presets for "new event": realm time on a day of the feast
 function H.NewFields(typeId)
@@ -548,6 +608,10 @@ function H.NewFields(typeId)
   if typeId == "hol_wv_gifts" then
     local t = wvDay(12, 25, 20, 0); if t < now then t = API.NextServerTime(nil, "20:00") end
     return { start = t, finish = t + 2 * 3600 }
+  elseif typeId == "hol_wv_hoard" then
+    local hol = API.Holiday("winterveil")
+    local s = now + 300; s = s - s % 300
+    return { start = s, finish = math.max(s + 86400, hol and hol.finish or s + 7 * 86400) }
   elseif typeId == "hol_wv_santa" then
     local hol = API.Holiday("winterveil")
     local s = math.max(now + 3600, hol and hol.start or now)
@@ -601,6 +665,11 @@ H.GACH = {
     -- snowball duels won
     stat = function(ctx, def, from, to)
       return scoreEntries(ctx, "hol_wv_sduel", from, to, function(sc) return math.max(0, tonumber(sc.v) or 0) end)
+    end },
+  { id = "h_hoard", nameKey = "HOL_GA_HOARD", descKey = "HOL_GA_HOARD_D", icon = ICON_HOARD, tiers = { 1000, 5000, 20000 },
+    -- snowballs the guild collected in stockpile events
+    stat = function(ctx, def, from, to)
+      return scoreEntries(ctx, "hol_wv_hoard", from, to, function(sc) return math.max(0, tonumber(sc.v) or 0) end)
     end },
 }
 

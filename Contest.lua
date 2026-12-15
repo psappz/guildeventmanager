@@ -52,7 +52,7 @@ function CT.Goal(e)
   local d = CT.Def(e)
   local g = d and d.goal
   if type(g) ~= "table" then return nil end
-  return { target = tonumber(call(g.target, e)), reward = tonumber(call(g.reward, e)) or 0, bonus = tonumber(call(g.groupBonus, e)) or 0 }
+  return { target = tonumber(call(g.target, e)), reward = tonumber(call(g.reward, e)) or 0, bonus = tonumber(call(g.groupBonus, e)) or 0, keep = g.keep and true or nil }
 end
 
 function CT.Total(e)
@@ -205,6 +205,15 @@ local function checkTarget(e, key, v, at)
   if e.cend then return end
   local goal = CT.Goal(e)
   if goal then
+    -- 1.4.5: goal.keep = counting goes on after the goal (a stockpile); say it once
+    if goal.keep then
+      if goal.target and CT.Total(e) >= goal.target and not e.goalAt then
+        e.goalAt = at
+        local text = ns.L.GOAL_REACHED_KEEP and ns.L.GOAL_REACHED_KEEP:format(e.name, goal.target, goal.reward)
+        if text then ns.Schedule("gemGoal" .. e.id, 0.1, function() if ns.Catalog.Muted(e) then U.Print(text) else CT.Alert(text) end end) end
+      end
+      return
+    end
     if goal.target and CT.Total(e) >= goal.target then
       e.cend, e.cendWhy, e.cendBy = at, "goal", key
       ns.Fire("CONTEST_END", e, CT.Standings(e))

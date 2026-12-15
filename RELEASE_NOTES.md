@@ -2,6 +2,15 @@
 
 Newest version first.
 
+## 1.4.5
+
+### Snowball stockpile
+- **New holiday event "Snowball stockpile":** during Winter Veil the guild collects snowballs, for snowball fights all year (on WoW Forever they stay after the feast). Snowballs from holiday snow and yetis count in full; bought ones count not, half or in full (the leader chooses, default: not). Mail and trade do not count.
+- **Guild goal and ranking:** reached the goal (default 5,000), everyone taking part gets the same GP (default 20) and collecting goes on; at the end places 1–3 get GP (30/20/10). The event runs until the end of the feast.
+- **Snowball fight and snowball duels all year,** no longer only during Winter Veil (PvP still has to be unlocked by the guild master).
+- **Guild achievement "Winter Reserve"** (1,000 / 5,000 / 20,000 snowballs).
+- **For module developers:** `contest.goal.keep = true` keeps counting after the goal.
+
 ## 1.4.4
 
 ### Feast of Winter Veil on WoW Forever
