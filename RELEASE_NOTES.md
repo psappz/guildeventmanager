@@ -2,6 +2,12 @@
 
 Newest version first.
 
+## 1.4.7
+
+### Kills without names, update notice
+- **Kill bursts are no longer booked:** when the kill counter jumps by more than 5 kills at once and the kills have no names (a battleground counted late, for example after a `/reload` inside it), they do not go into the honour book. Kills with a name in such a burst still count. The player reads it in the chat, and the guild leaders get a notice ("X: 33 kills at once without names …"). Up to 1.4.0 such bursts became open-world kills without names – 33 in one second.
+- **Update notice without a number:** when a member's client meets a newer version of GuildEventManager or a module, the chat says once "There is a newer version of … – please update via the CurseForge app". The notice under the bell no longer shows version numbers either (a leader's test build is not on CurseForge yet).
+
 ## 1.4.6
 
 ### Winter Veil: hat hunt and more

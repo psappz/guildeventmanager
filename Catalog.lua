@@ -265,7 +265,10 @@ function K.SeeVersions(vs, from)
         if K.Newer(v, mine) and store.told[id] ~= v then
           store.told[id] = v
           local name = id == "core" and "GuildEventManager" or ((ns.Modules.modules[id] and (ns.Modules.modules[id].name or ns.L[ns.Modules.modules[id].nameKey])) or id)
-          ns.Notices.Add({ key = "ver:" .. id, group = "update", fmt = "VERSION_NEWER", args = { id == "core" and "GuildEventManager" or { mod = id }, v, mine }, view = "settings" })
+          -- 1.4.7: say only that there is a newer version, never its number (a test
+          -- build of a leader is not on CurseForge yet); also once in the chat
+          ns.Notices.Add({ key = "ver:" .. id, group = "update", fmt = "VERSION_NEWER", args = { id == "core" and "GuildEventManager" or { mod = id } }, view = "settings" })
+          U.Print(ns.L.VERSION_NEWER:format(name))
           ns.Fire("NEWER_VERSION", id, v)
         elseif K.Newer(mine, v) then behind = true end
       end

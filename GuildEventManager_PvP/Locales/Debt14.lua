@@ -2,9 +2,9 @@ local ADDON, P = ...
 local core = GuildEventManagerAPI and GuildEventManagerAPI.core
 if not core then return end
 -- 1.4: blood debt from the death recap; marked when only the last seen enemy was available
-core.AddLocale("enUS", { PVP_DEBT_GUESS = "(death recap not readable: the enemy you saw last)" })
-core.AddLocale("deDE", { PVP_DEBT_GUESS = "(Todesrückblick nicht lesbar: der zuletzt gesehene Gegner)" })
-core.AddLocale("frFR", { PVP_DEBT_GUESS = "(récapitulatif de mort illisible : le dernier ennemi vu)" })
-core.AddLocale("esES", { PVP_DEBT_GUESS = "(resumen de muerte ilegible: el último enemigo visto)" })
-core.AddLocale("itIT", { PVP_DEBT_GUESS = "(riepilogo della morte illeggibile: l'ultimo nemico visto)" })
-core.AddLocale("ptBR", { PVP_DEBT_GUESS = "(resumo da morte ilegível: o último inimigo visto)" })
+core.AddLocale("enUS", { PVP_BURST_ME = "%d kills were counted at once without names (probably a battleground left late) – not booked in the honour book.", PVP_BURST_LEAD = "%s: %d kills at once without names (%s), not booked – probably a battleground counted late.", PVP_DEBT_GUESS = "(death recap not readable: the enemy you saw last)" })
+core.AddLocale("deDE", { PVP_BURST_ME = "%d Kills wurden auf einmal ohne Namen gezählt (vermutlich ein Schlachtfeld, nachträglich gezählt) – nicht ins Ehrenbuch gebucht.", PVP_BURST_LEAD = "%s: %d Kills auf einmal ohne Namen (%s), nicht gebucht – vermutlich ein nachträglich gezähltes Schlachtfeld.", PVP_DEBT_GUESS = "(Todesrückblick nicht lesbar: der zuletzt gesehene Gegner)" })
+core.AddLocale("frFR", { PVP_BURST_ME = "%d victoires comptées d'un coup sans noms (sans doute un champ de bataille compté en retard) – non inscrites au livre d'honneur.", PVP_BURST_LEAD = "%s : %d victoires d'un coup sans noms (%s), non inscrites – sans doute un champ de bataille compté en retard.", PVP_DEBT_GUESS = "(récapitulatif de mort illisible : le dernier ennemi vu)" })
+core.AddLocale("esES", { PVP_BURST_ME = "Se contaron %d muertes de golpe sin nombres (seguramente un campo de batalla contado tarde): no se anotan en el libro de honor.", PVP_BURST_LEAD = "%s: %d muertes de golpe sin nombres (%s), no anotadas; seguramente un campo de batalla contado tarde.", PVP_DEBT_GUESS = "(resumen de muerte ilegible: el último enemigo visto)" })
+core.AddLocale("itIT", { PVP_BURST_ME = "%d uccisioni contate in un colpo senza nomi (probabilmente un campo di battaglia contato in ritardo) – non registrate nel libro d'onore.", PVP_BURST_LEAD = "%s: %d uccisioni in un colpo senza nomi (%s), non registrate – probabilmente un campo di battaglia contato in ritardo.", PVP_DEBT_GUESS = "(riepilogo della morte illeggibile: l'ultimo nemico visto)" })
+core.AddLocale("ptBR", { PVP_BURST_ME = "%d abates contados de uma vez sem nomes (provavelmente um campo de batalha contado depois) – não lançados no livro de honra.", PVP_BURST_LEAD = "%s: %d abates de uma vez sem nomes (%s), não lançados – provavelmente um campo de batalha contado depois.", PVP_DEBT_GUESS = "(resumo da morte ilegível: o último inimigo visto)" })

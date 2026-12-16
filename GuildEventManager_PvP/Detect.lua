@@ -390,6 +390,14 @@ end
 
 function P.KillCounterState() return lastHK, sessionHK() end
 
+-- 1.4.7: the counter jumps by many kills at once with no name to them: kills
+-- counted late (a battleground left after /reload, a session restart). Up to
+-- 1.4.0 they became open-world kills without names (33 in one second). From
+-- BURST kills on, a kill without a name is not booked; the player and the
+-- guild leaders are told.
+P.BURST = 5
+local C = core.Comm
+
 local function checkKills()
   local here = curKind()
   if here ~= "none" then instKind = here end
@@ -407,6 +415,8 @@ local function checkKills()
   local since = (readAt or 0) - 2
   while honorLines[1] and honorLines[1].t < since do table.remove(honorLines, 1) end
   if lastHK and hk > lastHK then
+    local burst = hk - lastHK > P.BURST
+    local dropped = 0
     for i = 1, hk - lastHK do
       local line = table.remove(honorLines, 1)
       local name = line and line.name or nil
@@ -421,14 +431,20 @@ local function checkKills()
       end
       if not name then name = deadEnemyName("target"); source = name and "dead target" end
       if not name then name = deadEnemyName("mouseover"); source = name and "dead mouseover" end
-      if not name then name = takeFoe(); source = name and "last target" end
+      -- in a burst the last target is no proof: one foe would be every victim
+      if not name and not burst then name = takeFoe(); source = name and "last target" end
       if name then for j = #foes, 1, -1 do if foes[j].name == name then table.remove(foes, j) end end end
       diagKill(source or "none", name)
       -- where the kill happened: the honor line knows; else a battleground just left; else here
       local kind = (lineKind and lineKind ~= "none" and lineKind) or bgFlush or here
-      if P.RecordHK then core.SafeCall("pvpStat", P.RecordHK, kind) end
-      core.SafeCall("pvpKill", P.OnKill, name, kind, source)
+      if burst and not name and kind == "none" then
+        dropped = dropped + 1
+      else
+        if P.RecordHK then core.SafeCall("pvpStat", P.RecordHK, kind) end
+        core.SafeCall("pvpKill", P.OnKill, name, kind, source)
+      end
     end
+    if dropped > 0 then core.SafeCall("pvpBurst", P.BurstDropped, dropped) end
   end
   -- counter readable and nothing new: a line that found no kill is not kept for a later one
   if lastHK == hk then
@@ -440,6 +456,21 @@ local function checkKills()
   bgFlush = nil
   if here == "none" then instKind = nil end
 end
+
+-- kills not booked: the player reads why, the guild leaders get a notice
+function P.BurstDropped(n)
+  local zone = GetZoneText and GetZoneText() or ""
+  U.Print(L.PVP_BURST_ME:format(n))
+  if G.IsActivated() and not core.demo then C.Send("PVPBURST", { n = n, z = zone:sub(1, 40) }) end
+end
+C.On("PVPBURST", function(data, from)
+  if type(data) ~= "table" or not from or not G.IsManager() then return end
+  local n = tonumber(data.n)
+  if not n or n < 1 then return end
+  local zone = type(data.z) == "string" and data.z:sub(1, 40) or "?"
+  core.Notices.Add({ key = "pvpburst:" .. from, group = L.TAB_PVP, view = "pvp",
+    text = L.PVP_BURST_LEAD:format(G.Display(from), math.min(n, 999), zone) })
+end)
 
 ---------------------------------------------------------------------------
 -- Units we see: remember the last enemy of the fight, remind of debts
