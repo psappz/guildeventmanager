@@ -2,6 +2,11 @@
 
 Newest version first.
 
+## 1.4.8
+
+### WoW Forever addon list
+- GuildEventManager and every module now also ship a `_Camelot.toc`. Some Forever clients only list addons that have one, so GuildEventManager or a module could be missing from the in-game addon list.
+
 ## 1.4.7
 
 ### Kills without names, update notice
